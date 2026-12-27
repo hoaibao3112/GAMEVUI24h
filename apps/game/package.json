@@ -1,0 +1,30 @@
+{
+  "name": "@quan-co/game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@colyseus/schema": "5.0.53",
+    "@colyseus/ws-transport": "0.18.5",
+    "@quan-co/shared": "workspace:*",
+    "colyseus": "0.18.12",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "24.19.5",
+    "eslint": "9.39.5",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "4.1.12"
+  }
+}

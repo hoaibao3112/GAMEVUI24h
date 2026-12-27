@@ -1,0 +1,207 @@
+<!DOCTYPE html><html lang="vi"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quán Cờ Vỉa Hè — Cờ thế Vỉa hè (Popup)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warm-yellow': '#F2B441',
+        'on-warm-yellow': '#2E2019',
+        'brick-red': '#C4512D',
+        'on-brick-red': '#FFFFFF',
+        'leaf-green': '#3F7D5A',
+        'on-leaf-green': '#FFFFFF',
+        'dark-brown': '#2E2019',
+        'on-dark-brown': '#FFF6E5',
+        'cream': '#FFF6E5',
+        'on-cream': '#2E2019',
+        'surface': '#FFF6E5',
+        'on-surface': '#2E2019',
+        'surface-container-low': '#FFEED9',
+        'surface-container': '#F7DDD2',
+        'surface-container-high': '#F1E0CA',
+        'on-surface-variant': '#54433B',
+        'outline': '#87736A',
+        'outline-variant': '#DAC2B7',
+        'primary-90': '#FFDEAB',
+        'primary-95': '#FFEED9',
+        'secondary-30': '#852402',
+        'secondary-95': '#FFEDE8',
+        'tertiary-30': '#0C5132',
+        'tertiary-95': '#C0FFD6',
+        'neutral-20': '#3C2D26',
+        'neutral-30': '#54433B',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Baloo 2"', 'sans-serif'],
+        'headline': ['"Baloo 2"', 'sans-serif'],
+        'title': ['"Nunito"', 'sans-serif'],
+        'body': ['"Nunito"', 'sans-serif'],
+        'label': ['"Nunito"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '800' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '800' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-dark-brown text-on-surface font-body">
+  <main class="relative min-h-[1024px] w-full overflow-hidden flex items-center justify-center p-page-margin" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- First-Person Looking-Down Cafe Table Backdrop -->
+    <img src="images/image_1.png" alt="Góc nhìn thứ nhất nhìn xuống bàn cờ thế vỉa hè" class="absolute inset-0 w-full h-full object-cover">
+    <div class="absolute inset-0 bg-dark-brown/65"></div>
+
+    <!-- Street Puzzle Popup Card -->
+    <section role="dialog" aria-labelledby="puzzle-title" class="relative z-10 w-full max-w-2xl rounded-xl bg-cream text-on-cream border-2 border-b-4 border-dark-brown p-section flex flex-col gap-gutter-lg">
+      <!-- Header -->
+      <header class="flex items-start justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-brick-red text-on-brick-red border-2 border-dark-brown">
+              <span class="material-symbols-outlined text-label-sm" aria-hidden="true">extension</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Cờ thế mỗi ngày #12</span>
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-warm-yellow text-on-warm-yellow border-2 border-dark-brown tabular-nums">
+              <span class="material-symbols-outlined text-label-sm" aria-hidden="true">monetization_on</span>
+              <span data-design-text-token="label-sm" class="font-mono text-label-sm">+50 Xu</span>
+            </span>
+          </div>
+          <h1 id="puzzle-title" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-cream">
+            Chiếu hết trong 2 nước
+          </h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+            Lượt quân Trắng đi trước. Tìm nước đi chính xác để hạ gục Vua Đen!
+          </p>
+        </div>
+
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Đóng" class="inline-flex items-center justify-center w-11 h-11 rounded-md bg-cream text-on-cream border-2 border-b-4 border-dark-brown hover:bg-primary-95 active:translate-y-0.5 active:border-b-2 transition-transform duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-title-lg">close</span>
+        </button>
+      </header>
+
+      <!-- Puzzle Chessboard -->
+      <div class="flex items-center justify-center">
+        <div class="rounded-lg bg-surface-container-low border-2 border-dark-brown p-gutter-md">
+          <div id="puzzle-board" class="grid grid-cols-8 w-[384px] h-[384px] rounded-sm overflow-hidden border-2 border-dark-brown"></div>
+        </div>
+      </div>
+
+      <!-- Footer CTA -->
+      <footer class="flex items-center justify-between gap-gutter-md pt-gutter-xs">
+        <div class="flex items-center gap-gutter-sm text-on-surface-variant">
+          <span class="material-symbols-outlined text-title-lg text-leaf-green" aria-hidden="true">lightbulb</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md">Gợi ý: Chú ý cột dọc h và Hậu Trắng.</span>
+        </div>
+
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-md bg-warm-yellow text-on-warm-yellow border-2 border-b-4 border-dark-brown font-label hover:bg-primary-90 active:translate-y-0.5 active:border-b-2 transition-transform duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">play_arrow</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Giải</span>
+        </button>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var boardEl = document.getElementById('puzzle-board');
+      var position = [
+        ['','','','','','','k',''],
+        ['','','','','','p','p',''],
+        ['','','','','','','',''],
+        ['','','','Q','','','',''],
+        ['','','','','','','',''],
+        ['','','','','','','',''],
+        ['','','','','','P','P','P'],
+        ['','','','','','','K','R']
+      ];
+      var glyphs = {
+        K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙',
+        k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟'
+      };
+      for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+          var sq = document.createElement('div');
+          var isLight = (r + c) % 2 === 0;
+          var isHint = (r === 3 && c === 3);
+          sq.className = 'flex items-center justify-center select-none ' +
+            (isHint ? 'bg-warm-yellow' : (isLight ? 'bg-cream' : 'bg-leaf-green'));
+          var piece = position[r][c];
+          if (piece) {
+            var p = document.createElement('span');
+            var isWhite = piece === piece.toUpperCase();
+            p.className = 'w-9 h-9 rounded-full flex items-center justify-center text-title-lg leading-none border-2 ' +
+              (isWhite
+                ? 'bg-primary-95 text-dark-brown border-dark-brown'
+                : 'bg-dark-brown text-cream border-cream');
+            p.textContent = glyphs[piece];
+            sq.appendChild(p);
+          }
+          boardEl.appendChild(sq);
+        }
+      }
+    })();
+  </script>
+
+
+</body></html>

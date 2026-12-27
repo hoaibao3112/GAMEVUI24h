@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --color-warm-yellow: #F2B441;
+  --color-on-warm-yellow: #2E2019;
+  --color-brick-red: #C4512D;
+  --color-on-brick-red: #FFFFFF;
+  --color-leaf-green: #3F7D5A;
+  --color-on-leaf-green: #FFFFFF;
+  --color-dark-brown: #2E2019;
+  --color-on-dark-brown: #FFF6E5;
+  --color-cream: #FFF6E5;
+  --color-on-cream: #2E2019;
+  --color-surface: #FFF6E5;
+  --color-on-surface: #2E2019;
+  --color-surface-container-low: #FFEED9;
+  --color-surface-container: #F7DDD2;
+  --color-surface-container-high: #F1E0CA;
+  --color-on-surface-variant: #54433B;
+  --color-outline: #87736A;
+  --color-outline-variant: #DAC2B7;
+  --color-primary-90: #FFDEAB;
+  --color-primary-95: #FFEED9;
+  --color-secondary-30: #852402;
+  --color-secondary-95: #FFEDE8;
+  --color-tertiary-30: #0C5132;
+  --color-tertiary-95: #C0FFD6;
+  --color-neutral-20: #3C2D26;
+  --color-neutral-30: #54433B;
+  --color-error: #BA1A1A;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #FFDAD6;
+  --color-on-error-container: #410002;
+
+  --font-display: var(--font-baloo2), sans-serif;
+  --font-headline: var(--font-baloo2), sans-serif;
+  --font-title: var(--font-nunito), sans-serif;
+  --font-body: var(--font-nunito), sans-serif;
+  --font-label: var(--font-nunito), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+}
+
+body {
+  background-color: #2E2019;
+  color: #2E2019;
+  font-family: var(--font-nunito), sans-serif;
+}

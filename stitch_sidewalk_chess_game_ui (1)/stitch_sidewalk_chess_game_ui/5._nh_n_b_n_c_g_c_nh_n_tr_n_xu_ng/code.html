@@ -1,0 +1,219 @@
+<!DOCTYPE html><html lang="vi"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quán Cờ Vỉa Hè — Nhìn bàn cờ (Góc nhìn trên xuống)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warm-yellow': '#F2B441',
+        'on-warm-yellow': '#2E2019',
+        'brick-red': '#C4512D',
+        'on-brick-red': '#FFFFFF',
+        'leaf-green': '#3F7D5A',
+        'on-leaf-green': '#FFFFFF',
+        'dark-brown': '#2E2019',
+        'on-dark-brown': '#FFF6E5',
+        'cream': '#FFF6E5',
+        'on-cream': '#2E2019',
+        'surface': '#FFF6E5',
+        'on-surface': '#2E2019',
+        'surface-container-low': '#FFEED9',
+        'surface-container': '#F7DDD2',
+        'surface-container-high': '#F1E0CA',
+        'on-surface-variant': '#54433B',
+        'outline': '#87736A',
+        'outline-variant': '#DAC2B7',
+        'primary-90': '#FFDEAB',
+        'primary-95': '#FFEED9',
+        'secondary-30': '#852402',
+        'secondary-95': '#FFEDE8',
+        'tertiary-30': '#0C5132',
+        'tertiary-95': '#C0FFD6',
+        'neutral-20': '#3C2D26',
+        'neutral-30': '#54433B',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Baloo 2"', 'sans-serif'],
+        'headline': ['"Baloo 2"', 'sans-serif'],
+        'title': ['"Nunito"', 'sans-serif'],
+        'body': ['"Nunito"', 'sans-serif'],
+        'label': ['"Nunito"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '800' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '800' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-dark-brown text-on-surface font-body">
+  <main class="relative min-h-[1024px] w-full overflow-hidden flex items-center justify-center p-page-margin" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- First-Person Top-Down Table Backdrop -->
+    <img src="images/image_1.png" alt="Góc nhìn thứ nhất từ trên xuống bàn cờ gỗ vỉa hè" class="absolute inset-0 w-full h-full object-cover">
+    <div class="absolute inset-0 bg-dark-brown/45"></div>
+
+    <!-- TOP LEFT HUD: Compact Both Clocks -->
+    <div class="absolute top-6 left-6 z-20 flex flex-col gap-gutter-sm">
+      <div class="rounded-xl bg-cream/95 text-on-cream border-2 border-b-4 border-dark-brown px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-lg">
+        <span data-design-text-token="title-md" class="font-title text-title-md text-on-cream">Lão sư Bảo</span>
+        <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-on-surface tabular-nums">04:38</span>
+      </div>
+
+      <div class="rounded-xl bg-warm-yellow text-on-warm-yellow border-2 border-b-4 border-dark-brown px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-lg">
+        <span data-design-text-token="title-md" class="font-title text-title-md">Minh Khôi (Bạn)</span>
+        <span data-design-text-token="mono-lg" class="font-mono text-mono-lg tabular-nums">04:52</span>
+      </div>
+    </div>
+
+    <!-- TOP RIGHT HUD: Toggle Back to 3D Eye-Level + Match Actions -->
+    <div class="absolute top-6 right-6 z-20 flex items-center gap-gutter-md">
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-md bg-warm-yellow text-on-warm-yellow border-2 border-b-4 border-dark-brown font-label hover:bg-primary-90 active:translate-y-0.5 active:border-b-2 transition-transform duration-state-change">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">3d_rotation</span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Ngẩng lên nhìn đối thủ</span>
+      </button>
+
+      <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-md bg-surface-container-low text-on-surface border-2 border-b-4 border-dark-brown font-label hover:bg-surface-container active:translate-y-0.5 active:border-b-2 transition-transform duration-state-change">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">handshake</span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Xin hòa</span>
+      </button>
+
+      <button data-component-id="button-destructive" data-component-type="button" data-component-variant="destructive" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-md bg-brick-red text-on-brick-red border-2 border-b-4 border-dark-brown font-label hover:opacity-95 active:translate-y-0.5 active:border-b-2 transition-transform duration-state-change">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">flag</span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Đầu hàng</span>
+      </button>
+    </div>
+
+    <!-- CENTER: Crisp Top-Down 8x8 Chessboard for Precise Moves -->
+    <section class="relative z-10 rounded-xl bg-cream border-2 border-b-4 border-dark-brown p-gutter-lg">
+      <div id="topdown-board" class="grid grid-cols-8 w-[560px] h-[560px] rounded-md overflow-hidden border-2 border-dark-brown"></div>
+    </section>
+
+    <!-- BOTTOM RIGHT HUD: Mode Label -->
+    <div class="absolute bottom-6 right-6 z-20 rounded-xl bg-dark-brown/85 text-on-dark-brown border-2 border-cream px-gutter-lg py-gutter-sm flex items-center gap-gutter-sm">
+      <span class="material-symbols-outlined text-title-md text-warm-yellow" aria-hidden="true">touch_app</span>
+      <span data-design-text-token="label-sm" class="font-label text-label-sm">Chế độ nhìn bàn cờ • Chọn quân để đi</span>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var boardEl = document.getElementById('topdown-board');
+      var position = [
+        ['r','n','','q','k','b','','r'],
+        ['','p','','','b','p','p','p'],
+        ['p','','','p','p','n','',''],
+        ['','','','','p','','',''],
+        ['','','','','P','','',''],
+        ['','N','N','','B','P','',''],
+        ['P','P','P','','','P','P','P'],
+        ['R','','','Q','K','B','','R']
+      ];
+      var glyphs = {
+        K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙',
+        k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟'
+      };
+      var files = ['a','b','c','d','e','f','g','h'];
+      for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+          var sq = document.createElement('div');
+          var isLight = (r + c) % 2 === 0;
+          var isSelected = (r === 5 && c === 4); // White Bishop on e3 selected
+          var isLegalMove = (r === 4 && c === 3) || (r === 3 && c === 2) || (r === 4 && c === 5);
+          sq.className = 'relative flex items-center justify-center select-none ' +
+            (isSelected ? 'bg-warm-yellow' : (isLight ? 'bg-cream' : 'bg-leaf-green'));
+          if (c === 0) {
+            var rank = document.createElement('span');
+            rank.className = 'absolute top-0.5 left-1 font-mono text-label-sm ' + (isLight || isSelected ? 'text-dark-brown' : 'text-cream');
+            rank.textContent = 8 - r;
+            sq.appendChild(rank);
+          }
+          if (r === 7) {
+            var file = document.createElement('span');
+            file.className = 'absolute bottom-0.5 right-1 font-mono text-label-sm ' + (isLight || isSelected ? 'text-dark-brown' : 'text-cream');
+            file.textContent = files[c];
+            sq.appendChild(file);
+          }
+          if (isLegalMove) {
+            var dot = document.createElement('span');
+            dot.className = 'w-4 h-4 rounded-full bg-warm-yellow border-2 border-dark-brown';
+            sq.appendChild(dot);
+          }
+          var piece = position[r][c];
+          if (piece) {
+            var p = document.createElement('span');
+            var isWhite = piece === piece.toUpperCase();
+            p.className = 'w-12 h-12 rounded-full flex items-center justify-center text-headline-md leading-none border-2 ' +
+              (isWhite
+                ? 'bg-primary-95 text-dark-brown border-dark-brown'
+                : 'bg-dark-brown text-cream border-cream');
+            p.textContent = glyphs[piece];
+            sq.appendChild(p);
+          }
+          boardEl.appendChild(sq);
+        }
+      }
+    })();
+  </script>
+
+
+</body></html>
