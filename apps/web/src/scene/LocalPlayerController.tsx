@@ -10,7 +10,7 @@ import {
   type RapierContext,
   type RapierRigidBody,
 } from "@react-three/rapier";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import {
   PLAYER_CAPSULE_HALF_HEIGHT,
@@ -18,9 +18,11 @@ import {
   PLAYER_RADIUS,
   PLAYER_WALK_SPEED,
   SERVER_MESSAGE,
+  getZoneAtPosition,
   positionCorrectionSchema,
   type PlayerTransform,
   type PositionCorrectionPayload,
+  type TownZoneDefinition,
 } from "@quan-co/shared";
 import {
   readPlayerTransformFromRoom,
@@ -37,7 +39,9 @@ type CharacterController = ReturnType<RapierContext["world"]["createCharacterCon
 interface LocalPlayerControllerProps {
   readonly room: CafeClientRoom;
   readonly lockSelector: string;
+  readonly localTransformRef: MutableRefObject<PlayerTransform>;
   readonly onLockChange: (locked: boolean) => void;
+  readonly onZoneChange: (zone: TownZoneDefinition) => void;
   readonly onPositionCorrection: (correction: PositionCorrectionPayload) => void;
 }
 
@@ -74,7 +78,9 @@ function updateKeyFlag(keys: PressedKeys, code: string, pressed: boolean): void 
 export function LocalPlayerController({
   room,
   lockSelector,
+  localTransformRef,
   onLockChange,
+  onZoneChange,
   onPositionCorrection,
 }: LocalPlayerControllerProps) {
   const { camera } = useThree();
@@ -88,10 +94,11 @@ export function LocalPlayerController({
   const hasInitializedSpawnRef = useRef(false);
   const pendingCorrectionRef = useRef<PositionCorrectionPayload | null>(null);
   const lastSentAtRef = useRef(0);
+  const lastZoneIdRef = useRef(getZoneAtPosition(0, 3.6).id);
   const lastSentTransformRef = useRef<PlayerTransform>({
     x: 0,
     y: 0,
-    z: 6.2,
+    z: 3.6,
     yaw: 0,
   });
 
@@ -206,8 +213,12 @@ export function LocalPlayerController({
         );
         camera.rotation.order = "YXZ";
         camera.rotation.y = serverSpawn.yaw;
+        localTransformRef.current = serverSpawn;
         lastSentTransformRef.current = serverSpawn;
         lastSentAtRef.current = performance.now();
+        const spawnZone = getZoneAtPosition(serverSpawn.x, serverSpawn.z);
+        lastZoneIdRef.current = spawnZone.id;
+        onZoneChange(spawnZone);
       }
       return;
     }
@@ -232,13 +243,20 @@ export function LocalPlayerController({
       );
       camera.rotation.order = "YXZ";
       camera.rotation.y = pendingCorrection.yaw;
-      lastSentTransformRef.current = {
+      const correctedTransform: PlayerTransform = {
         x: pendingCorrection.x,
         y: pendingCorrection.y,
         z: pendingCorrection.z,
         yaw: pendingCorrection.yaw,
       };
+      localTransformRef.current = correctedTransform;
+      lastSentTransformRef.current = correctedTransform;
       lastSentAtRef.current = performance.now();
+      const correctedZone = getZoneAtPosition(correctedTransform.x, correctedTransform.z);
+      if (correctedZone.id !== lastZoneIdRef.current) {
+        lastZoneIdRef.current = correctedZone.id;
+        onZoneChange(correctedZone);
+      }
       return;
     }
 
@@ -295,6 +313,13 @@ export function LocalPlayerController({
       z: nextZ,
       yaw,
     };
+    localTransformRef.current = nextTransform;
+
+    const currentZone = getZoneAtPosition(nextX, nextZ);
+    if (currentZone.id !== lastZoneIdRef.current) {
+      lastZoneIdRef.current = currentZone.id;
+      onZoneChange(currentZone);
+    }
 
     const nowMs = performance.now();
     if (
@@ -324,7 +349,7 @@ export function LocalPlayerController({
         ref={rigidBodyRef}
         type="kinematicPosition"
         colliders={false}
-        position={[0, PLAYER_CENTER_Y_OFFSET, 6.2]}
+        position={[0, PLAYER_CENTER_Y_OFFSET, 3.6]}
       >
         <CapsuleCollider
           ref={colliderRef}

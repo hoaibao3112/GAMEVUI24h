@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MAP_BOUNDS, PLAYER_WALK_SPEED } from "@quan-co/shared";
+import {
+  MAP_BOUNDS,
+  MAX_CLIENTS_PER_ROOM,
+  PLAYER_WALK_SPEED,
+  getZoneAtPosition,
+} from "@quan-co/shared";
 import {
   clampToMapBounds,
   createInitialMovementTracker,
@@ -10,13 +15,15 @@ import {
 } from "./movement.js";
 
 describe("movement domain rules", () => {
-  it("computes deterministic non-overlapping spawn points inside map bounds", () => {
-    const first = getSpawnPointForSlot(0);
-    const second = getSpawnPointForSlot(1);
-
-    expect(first).not.toEqual(second);
-    expect(isWithinMapBounds(first.x, first.y, first.z)).toBe(true);
-    expect(isWithinMapBounds(second.x, second.y, second.z)).toBe(true);
+  it("computes deterministic non-overlapping spawn points for all 40 slots inside crossroads", () => {
+    const keys = new Set<string>();
+    for (let slot = 0; slot < MAX_CLIENTS_PER_ROOM; slot += 1) {
+      const point = getSpawnPointForSlot(slot);
+      expect(isWithinMapBounds(point.x, point.y, point.z)).toBe(true);
+      expect(getZoneAtPosition(point.x, point.z).id).toBe("crossroads");
+      keys.add(`${point.x}:${point.z}`);
+    }
+    expect(keys.size).toBe(MAX_CLIENTS_PER_ROOM);
   });
 
   it("wraps yaw angles into (-PI, PI] and clamps out-of-bounds coordinates", () => {

@@ -2,59 +2,25 @@
 
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import type * as THREE from "three";
-import type { AvatarId, PlayerSnapshot } from "@quan-co/shared";
+import type { PlayerSnapshot } from "@quan-co/shared";
 import { readPlayerTransformFromRoom, type CafeClientRoom } from "@/lib/colyseusClient";
+import {
+  StylizedHuman,
+  updateHumanRigAnimation,
+  type HumanAnimState,
+  type HumanRigHandles,
+} from "@/scene/humanoid/StylizedHuman";
+import { getHumanVisualConfig } from "@/scene/humanoid/humanoidConfigs";
 import { lerp, lerpAngleShortest } from "@/scene/interpolation";
 
-function getAvatarColors(avatarId: AvatarId): {
-  readonly shirt: string;
-  readonly pants: string;
-  readonly hasNonLa: boolean;
-  readonly hasElderBeard: boolean;
-  readonly hasApron: boolean;
-  readonly hair: string;
-} {
-  switch (avatarId) {
-    case "girl":
-      return {
-        shirt: "#3F7D5A",
-        pants: "#2E2019",
-        hasNonLa: true,
-        hasElderBeard: false,
-        hasApron: false,
-        hair: "#2E2019",
-      };
-    case "elder":
-      return {
-        shirt: "#7A4E32",
-        pants: "#2E2019",
-        hasNonLa: false,
-        hasElderBeard: true,
-        hasApron: false,
-        hair: "#EFEAE1",
-      };
-    case "owner":
-      return {
-        shirt: "#4E7A96",
-        pants: "#3C2D26",
-        hasNonLa: true,
-        hasElderBeard: false,
-        hasApron: true,
-        hair: "#2E2019",
-      };
-    case "youth":
-    default:
-      return {
-        shirt: "#FFF6E5",
-        pants: "#2B4570",
-        hasNonLa: false,
-        hasElderBeard: false,
-        hasApron: false,
-        hair: "#231A16",
-      };
+function hashSessionSeed(sessionId: string): number {
+  let acc = 0;
+  for (let i = 0; i < sessionId.length; i += 1) {
+    acc = (acc * 31 + sessionId.charCodeAt(i)) % 1000;
   }
+  return acc * 0.01;
 }
 
 interface RemotePlayerAvatarProps {
@@ -64,10 +30,13 @@ interface RemotePlayerAvatarProps {
 
 function RemotePlayerAvatar({ room, player }: RemotePlayerAvatarProps) {
   const groupRef = useRef<THREE.Group | null>(null);
+  const rigRef = useRef<HumanRigHandles | null>(null);
+  const animStateRef = useRef<HumanAnimState>({ walkCycle: 0, walkBlend: 0 });
   const hasInitializedRef = useRef(false);
-  const look = getAvatarColors(player.avatarId);
+  const seed = useMemo(() => hashSessionSeed(player.sessionId), [player.sessionId]);
+  const cfg = getHumanVisualConfig(player.avatarId);
 
-  useFrame((_state, delta) => {
+  useFrame((state, delta) => {
     const group = groupRef.current;
     if (!group) {
       return;
@@ -88,96 +57,39 @@ function RemotePlayerAvatar({ room, player }: RemotePlayerAvatarProps) {
     const clampedDt = Math.min(delta, 0.1);
     const alpha = 1 - Math.exp(-14 * clampedDt);
 
-    group.position.set(
-      lerp(group.position.x, remote.x, alpha),
-      lerp(group.position.y, remote.y, alpha),
-      lerp(group.position.z, remote.z, alpha),
-    );
+    const prevX = group.position.x;
+    const prevZ = group.position.z;
+    const nextX = lerp(prevX, remote.x, alpha);
+    const nextY = lerp(group.position.y, remote.y, alpha);
+    const nextZ = lerp(prevZ, remote.z, alpha);
+
+    group.position.set(nextX, nextY, nextZ);
     group.rotation.y = lerpAngleShortest(group.rotation.y, remote.yaw, alpha);
+
+    const movedMeters = Math.hypot(nextX - prevX, nextZ - prevZ);
+    const speedMetersPerSec = clampedDt > 0.0005 ? movedMeters / clampedDt : 0;
+    const rig = rigRef.current;
+    if (rig) {
+      updateHumanRigAnimation(
+        rig,
+        animStateRef.current,
+        speedMetersPerSec,
+        clampedDt,
+        state.clock.elapsedTime,
+        seed,
+        cfg.handProp !== "none",
+      );
+    }
   });
 
+  const tagHeight = cfg.hatStyle !== "none" ? 2.16 : 2.0;
+
   return (
-    <group ref={groupRef} position={[0, 0, 6.2]}>
-      {/* Legs */}
-      <mesh position={[-0.12, 0.35, 0]} castShadow>
-        <boxGeometry args={[0.17, 0.7, 0.19]} />
-        <meshStandardMaterial color={look.pants} />
-      </mesh>
-      <mesh position={[0.12, 0.35, 0]} castShadow>
-        <boxGeometry args={[0.17, 0.7, 0.19]} />
-        <meshStandardMaterial color={look.pants} />
-      </mesh>
+    <group ref={groupRef} position={[0, 0, 3.6]}>
+      <StylizedHuman ref={rigRef} visualId={player.avatarId} />
 
-      {/* Torso */}
-      <mesh position={[0, 1.0, 0]} castShadow>
-        <boxGeometry args={[0.48, 0.62, 0.28]} />
-        <meshStandardMaterial color={look.shirt} />
-      </mesh>
-
-      {/* Optional Apron (Owner) */}
-      {look.hasApron ? (
-        <mesh position={[0, 0.88, -0.15]} castShadow>
-          <boxGeometry args={[0.42, 0.64, 0.04]} />
-          <meshStandardMaterial color="#2E2019" />
-        </mesh>
-      ) : null}
-
-      {/* Arms */}
-      <mesh position={[-0.31, 0.98, 0]} castShadow>
-        <boxGeometry args={[0.13, 0.52, 0.15]} />
-        <meshStandardMaterial color={look.shirt} />
-      </mesh>
-      <mesh position={[0.31, 0.98, 0]} castShadow>
-        <boxGeometry args={[0.13, 0.52, 0.15]} />
-        <meshStandardMaterial color={look.shirt} />
-      </mesh>
-
-      {/* Head */}
-      <mesh position={[0, 1.5, 0]} castShadow>
-        <boxGeometry args={[0.36, 0.36, 0.36]} />
-        <meshStandardMaterial color="#F3C69F" />
-      </mesh>
-
-      {/* Hair cap */}
-      <mesh position={[0, 1.66, 0.02]} castShadow>
-        <boxGeometry args={[0.38, 0.12, 0.38]} />
-        <meshStandardMaterial color={look.hair} />
-      </mesh>
-
-      {/* Optional Nón Lá */}
-      {look.hasNonLa ? (
-        <mesh position={[0, 1.82, 0]} castShadow>
-          <coneGeometry args={[0.38, 0.22, 14]} />
-          <meshStandardMaterial color="#E7C88B" roughness={0.75} />
-        </mesh>
-      ) : null}
-
-      {/* Optional Elder Beard & Paper Fan */}
-      {look.hasElderBeard ? (
-        <>
-          <mesh position={[0, 1.33, -0.18]} castShadow>
-            <boxGeometry args={[0.14, 0.14, 0.08]} />
-            <meshStandardMaterial color="#EFEAE1" />
-          </mesh>
-          <mesh position={[0.32, 0.86, -0.22]} rotation={[0.5, 0, 0.2]} castShadow>
-            <boxGeometry args={[0.24, 0.22, 0.03]} />
-            <meshStandardMaterial color="#E7C88B" />
-          </mesh>
-        </>
-      ) : null}
-
-      {/* Eyes facing -Z to match Three.js forward */}
-      <mesh position={[-0.08, 1.52, -0.185]}>
-        <boxGeometry args={[0.05, 0.05, 0.02]} />
-        <meshStandardMaterial color="#2E2019" />
-      </mesh>
-      <mesh position={[0.08, 1.52, -0.185]}>
-        <boxGeometry args={[0.05, 0.05, 0.02]} />
-        <meshStandardMaterial color="#2E2019" />
-      </mesh>
-
-      {/* Name tag floating above head */}
-      <Html position={[0, look.hasNonLa ? 2.18 : 2.02, 0]} center distanceFactor={9} occlude>
+      {/* Floating player nametag (without per-frame full-scene occlude raycast) */}
+      <Html position={[0, tagHeight, 0]} center distanceFactor={9}>
         <div className="pointer-events-none select-none inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-dark-brown/90 text-cream border-2 border-warm-yellow shadow-sm whitespace-nowrap">
           <span className="w-2 h-2 rounded-full bg-leaf-green shrink-0" />
           <span className="font-label text-xs font-bold">{player.nickname}</span>

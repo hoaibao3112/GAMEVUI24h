@@ -13,13 +13,13 @@ export const DEFAULT_GAME_WS_URL = "ws://localhost:2567" as const;
 export const DEFAULT_GAME_HTTP_URL = "http://localhost:2567" as const;
 export const DEFAULT_CORS_ORIGIN = "http://localhost:3000" as const;
 
-export const MAP_HALF_WIDTH = 12 as const;
-export const MAP_HALF_DEPTH = 9 as const;
+export const MAP_HALF_WIDTH = 54 as const;
+export const MAP_HALF_DEPTH = 46 as const;
 export const MAP_BOUNDS = {
-  minX: -11.4,
-  maxX: 11.4,
-  minZ: -8.4,
-  maxZ: 8.4,
+  minX: -52.5,
+  maxX: 52.5,
+  minZ: -44.5,
+  maxZ: 44.5,
   minY: -0.2,
   maxY: 3.5,
 } as const;

@@ -1,0 +1,288 @@
+import type { AvatarId } from "@quan-co/shared";
+
+export type HumanVisualId = AvatarId | "student" | "driver" | "office" | "grandma";
+
+export type HairStyle = "spiky" | "bun" | "side_part" | "balding" | "bob" | "helmet";
+export type HatStyle = "none" | "non_la" | "driver_helmet";
+export type ShoeStyle = "flip_flops" | "sandals" | "sneakers";
+export type HandProp = "none" | "fan" | "coffee_tray" | "shoulder_pole";
+
+export interface HumanVisualConfig {
+  readonly id: HumanVisualId;
+  readonly skinColor: string;
+  readonly skinShadow: string;
+  readonly cheekColor: string;
+  readonly lipColor: string;
+  readonly hairColor: string;
+  readonly browColor: string;
+  readonly irisColor: string;
+  readonly ageWrinkles: boolean;
+  readonly mustache: boolean;
+  readonly beard3D: boolean;
+  readonly hairStyle: HairStyle;
+  readonly shirtColor: string;
+  readonly shirtAccent: string;
+  readonly pantsColor: string;
+  readonly shoeColor: string;
+  readonly shoeStyle: ShoeStyle;
+  readonly hatStyle: HatStyle;
+  readonly hasApron: boolean;
+  readonly hasGlasses: boolean;
+  readonly hasBackpack: boolean;
+  readonly hasLanyard: boolean;
+  readonly hasScarf: boolean;
+  readonly hasFloralPrint: boolean;
+  readonly hasReflectiveStripes: boolean;
+  readonly handProp: HandProp;
+  readonly heightScale: number;
+}
+
+export const HUMAN_VISUAL_CONFIGS: Record<HumanVisualId, HumanVisualConfig> = {
+  youth: {
+    id: "youth",
+    skinColor: "#F2C59F",
+    skinShadow: "#D99F78",
+    cheekColor: "#EA9882",
+    lipColor: "#C86F5C",
+    hairColor: "#231A16",
+    browColor: "#231A16",
+    irisColor: "#3A2215",
+    ageWrinkles: false,
+    mustache: false,
+    beard3D: false,
+    hairStyle: "spiky",
+    shirtColor: "#FFF6E5",
+    shirtAccent: "#D8CEBC",
+    pantsColor: "#2B4570",
+    shoeColor: "#2B4570",
+    shoeStyle: "flip_flops",
+    hatStyle: "none",
+    hasApron: false,
+    hasGlasses: false,
+    hasBackpack: false,
+    hasLanyard: false,
+    hasScarf: false,
+    hasFloralPrint: false,
+    hasReflectiveStripes: false,
+    handProp: "none",
+    heightScale: 1.0,
+  },
+  girl: {
+    id: "girl",
+    skinColor: "#F6CEAC",
+    skinShadow: "#DEA782",
+    cheekColor: "#EE9488",
+    lipColor: "#C95252",
+    hairColor: "#241916",
+    browColor: "#241916",
+    irisColor: "#3D2114",
+    ageWrinkles: false,
+    mustache: false,
+    beard3D: false,
+    hairStyle: "bob",
+    shirtColor: "#3F7D5A",
+    shirtAccent: "#2A583E",
+    pantsColor: "#261E1A",
+    shoeColor: "#3C2D26",
+    shoeStyle: "sandals",
+    hatStyle: "non_la",
+    hasApron: false,
+    hasGlasses: false,
+    hasBackpack: false,
+    hasLanyard: false,
+    hasScarf: false,
+    hasFloralPrint: false,
+    hasReflectiveStripes: false,
+    handProp: "none",
+    heightScale: 0.96,
+  },
+  elder: {
+    id: "elder",
+    skinColor: "#EAC099",
+    skinShadow: "#C9936B",
+    cheekColor: "#DB957B",
+    lipColor: "#B46D5C",
+    hairColor: "#EDE9E0",
+    browColor: "#DFDBD2",
+    irisColor: "#382418",
+    ageWrinkles: true,
+    mustache: true,
+    beard3D: true,
+    hairStyle: "balding",
+    shirtColor: "#7E5133",
+    shirtAccent: "#5B3725",
+    pantsColor: "#28201C",
+    shoeColor: "#6D4127",
+    shoeStyle: "sandals",
+    hatStyle: "none",
+    hasApron: false,
+    hasGlasses: false,
+    hasBackpack: false,
+    hasLanyard: false,
+    hasScarf: false,
+    hasFloralPrint: false,
+    hasReflectiveStripes: false,
+    handProp: "fan",
+    heightScale: 0.98,
+  },
+  owner: {
+    id: "owner",
+    skinColor: "#EFC19A",
+    skinShadow: "#CE966E",
+    cheekColor: "#E3907D",
+    lipColor: "#C55C56",
+    hairColor: "#2E211C",
+    browColor: "#2E211C",
+    irisColor: "#3A2215",
+    ageWrinkles: false,
+    mustache: false,
+    beard3D: false,
+    hairStyle: "bun",
+    shirtColor: "#6B3F69",
+    shirtAccent: "#F2B441",
+    pantsColor: "#4D2F4C",
+    shoeColor: "#9D7082",
+    shoeStyle: "sandals",
+    hatStyle: "none",
+    hasApron: true,
+    hasGlasses: false,
+    hasBackpack: false,
+    hasLanyard: false,
+    hasScarf: false,
+    hasFloralPrint: true,
+    hasReflectiveStripes: false,
+    handProp: "coffee_tray",
+    heightScale: 0.96,
+  },
+  student: {
+    id: "student",
+    skinColor: "#F3C7A3",
+    skinShadow: "#D89E77",
+    cheekColor: "#EB9785",
+    lipColor: "#C86B5D",
+    hairColor: "#1F1815",
+    browColor: "#1F1815",
+    irisColor: "#341F14",
+    ageWrinkles: false,
+    mustache: false,
+    beard3D: false,
+    hairStyle: "side_part",
+    shirtColor: "#F8F6F2",
+    shirtAccent: "#2A3E63",
+    pantsColor: "#253659",
+    shoeColor: "#EAE6DF",
+    shoeStyle: "sneakers",
+    hatStyle: "none",
+    hasApron: false,
+    hasGlasses: false,
+    hasBackpack: true,
+    hasLanyard: false,
+    hasScarf: false,
+    hasFloralPrint: false,
+    hasReflectiveStripes: false,
+    handProp: "none",
+    heightScale: 0.94,
+  },
+  driver: {
+    id: "driver",
+    skinColor: "#E6B48B",
+    skinShadow: "#C28B62",
+    cheekColor: "#D68A6E",
+    lipColor: "#B76556",
+    hairColor: "#231A16",
+    browColor: "#231A16",
+    irisColor: "#382115",
+    ageWrinkles: false,
+    mustache: false,
+    beard3D: false,
+    hairStyle: "helmet",
+    shirtColor: "#2B8C4E",
+    shirtAccent: "#E8ECEF",
+    pantsColor: "#2F3844",
+    shoeColor: "#464942",
+    shoeStyle: "sneakers",
+    hatStyle: "driver_helmet",
+    hasApron: false,
+    hasGlasses: false,
+    hasBackpack: false,
+    hasLanyard: false,
+    hasScarf: false,
+    hasFloralPrint: false,
+    hasReflectiveStripes: true,
+    handProp: "none",
+    heightScale: 1.0,
+  },
+  office: {
+    id: "office",
+    skinColor: "#F2C5A0",
+    skinShadow: "#D59C75",
+    cheekColor: "#E79480",
+    lipColor: "#C56B5E",
+    hairColor: "#211916",
+    browColor: "#211916",
+    irisColor: "#372115",
+    ageWrinkles: false,
+    mustache: false,
+    beard3D: false,
+    hairStyle: "side_part",
+    shirtColor: "#CEDCEE",
+    shirtAccent: "#2E4361",
+    pantsColor: "#383C45",
+    shoeColor: "#232326",
+    shoeStyle: "sneakers",
+    hatStyle: "none",
+    hasApron: false,
+    hasGlasses: true,
+    hasBackpack: false,
+    hasLanyard: true,
+    hasScarf: false,
+    hasFloralPrint: false,
+    hasReflectiveStripes: false,
+    handProp: "none",
+    heightScale: 1.01,
+  },
+  grandma: {
+    id: "grandma",
+    skinColor: "#EAC09A",
+    skinShadow: "#C8916A",
+    cheekColor: "#DB957B",
+    lipColor: "#B36A5A",
+    hairColor: "#CAC8C4",
+    browColor: "#B8B5B0",
+    irisColor: "#3A2418",
+    ageWrinkles: true,
+    mustache: false,
+    beard3D: false,
+    hairStyle: "bun",
+    shirtColor: "#7C4E31",
+    shirtAccent: "#D8BC95",
+    pantsColor: "#241D1A",
+    shoeColor: "#6B4229",
+    shoeStyle: "sandals",
+    hatStyle: "none",
+    hasApron: false,
+    hasGlasses: false,
+    hasBackpack: false,
+    hasLanyard: false,
+    hasScarf: true,
+    hasFloralPrint: false,
+    hasReflectiveStripes: false,
+    handProp: "none",
+    heightScale: 0.93,
+  },
+} as const;
+
+export const ALL_HUMAN_VISUAL_IDS: readonly HumanVisualId[] = [
+  "youth",
+  "girl",
+  "elder",
+  "owner",
+  "student",
+  "driver",
+  "office",
+  "grandma",
+] as const;
+
+export function getHumanVisualConfig(id: HumanVisualId): HumanVisualConfig {
+  return HUMAN_VISUAL_CONFIGS[id];
+}

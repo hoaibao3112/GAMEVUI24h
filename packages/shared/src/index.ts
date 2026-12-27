@@ -48,3 +48,12 @@ export {
   type PositionCorrectionReason,
   type ValidationResult,
 } from "./messages.js";
+export {
+  TOWN_ZONES,
+  countPlayersByZone,
+  getZoneAtPosition,
+  getZoneById,
+  type TownZoneBounds,
+  type TownZoneDefinition,
+  type TownZoneId,
+} from "./zones.js";

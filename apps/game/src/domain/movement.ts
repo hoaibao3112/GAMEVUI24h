@@ -46,8 +46,8 @@ export type MovementValidationResult =
       readonly nextTracker: MovementTrackerState;
     };
 
-const SPAWN_COLUMNS = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2] as const;
-const SPAWN_ROWS_Z = [6.2, 7.3] as const;
+const SPAWN_COLUMNS = [-8.4, -6.0, -3.6, -1.2, 1.2, 3.6, 6.0, 8.4] as const;
+const SPAWN_ROWS_Z = [3.6, 1.6, -0.4, -2.4, 5.6] as const;
 
 export function getSpawnPointForSlot(slotIndex: number): SpawnPoint {
   const safeSlot = Math.max(0, Math.floor(slotIndex));
@@ -55,8 +55,8 @@ export function getSpawnPointForSlot(slotIndex: number): SpawnPoint {
   const colIndex = safeSlot % colCount;
   const rowIndex = Math.floor(safeSlot / colCount) % SPAWN_ROWS_Z.length;
 
-  const x = SPAWN_COLUMNS[colIndex] ?? 0;
-  const z = SPAWN_ROWS_Z[rowIndex] ?? 6.2;
+  const x = SPAWN_COLUMNS[colIndex] ?? -1.2;
+  const z = SPAWN_ROWS_Z[rowIndex] ?? 3.6;
 
   return {
     x,
