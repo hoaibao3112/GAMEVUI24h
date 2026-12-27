@@ -67,10 +67,14 @@ export function createCafeGameServer(corsOrigins: readonly string[]) {
   };
 
   const healthEndpoint = createEndpoint("/health", { method: "GET" }, async () => {
+    const rooms = await matchMaker.query({ name: CAFE_ROOM_NAME });
+    const onlineCount = rooms.reduce((sum, room) => sum + room.clients, 0);
+
     const payload: HealthResponse = {
       status: "ok",
       room: CAFE_ROOM_NAME,
       maxClients: MAX_CLIENTS_PER_ROOM,
+      onlineCount,
     };
     return Response.json(payload);
   });

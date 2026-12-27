@@ -3,9 +3,11 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  DEFAULT_AVATAR_ID,
   NICKNAME_MAX_LENGTH,
   NICKNAME_MIN_LENGTH,
   parseJoinCafeOptions,
+  type AvatarId,
 } from "@quan-co/shared";
 import {
   checkGameServerHealth,
@@ -13,6 +15,9 @@ import {
   joinCafeRoom,
   type CafeClientRoom,
 } from "@/lib/colyseusClient";
+import { AVATAR_PRESETS, getAvatarPreset } from "@/scene/avatars";
+import { hasRosterChanged } from "@/scene/interpolation";
+import { SceneViewport } from "@/scene/SceneViewport";
 import { useSessionStore } from "@/stores/useSessionStore";
 
 const DEFAULT_NICKNAME = "Minh Khôi";
@@ -33,15 +38,16 @@ function formatErrorMessage(error: unknown): string {
 
 export function LobbyEntry() {
   const [nicknameInput, setNicknameInput] = useState(DEFAULT_NICKNAME);
+  const [selectedAvatar, setSelectedAvatar] = useState<AvatarId>(DEFAULT_AVATAR_ID);
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [activeRoom, setActiveRoom] = useState<CafeClientRoom | null>(null);
   const roomRef = useRef<CafeClientRoom | null>(null);
   const intentionalLeaveRef = useRef(false);
 
   const status = useSessionStore((state) => state.status);
   const connectedNickname = useSessionStore((state) => state.nickname);
-  const roomId = useSessionStore((state) => state.roomId);
-  const sessionId = useSessionStore((state) => state.sessionId);
   const maxClients = useSessionStore((state) => state.maxClients);
+  const onlineCount = useSessionStore((state) => state.onlineCount);
   const players = useSessionStore((state) => state.players);
   const errorMessage = useSessionStore((state) => state.errorMessage);
   const serverHealth = useSessionStore((state) => state.serverHealth);
@@ -52,9 +58,9 @@ export function LobbyEntry() {
     async function verifyHealth() {
       useSessionStore.getState().setServerHealth("checking");
       try {
-        await checkGameServerHealth(controller.signal);
+        const health = await checkGameServerHealth(controller.signal);
         if (!controller.signal.aborted) {
-          useSessionStore.getState().setServerHealth("online");
+          useSessionStore.getState().setServerHealth("online", health.onlineCount);
         }
       } catch {
         if (!controller.signal.aborted) {
@@ -82,43 +88,56 @@ export function LobbyEntry() {
       return;
     }
 
-    const parsed = parseJoinCafeOptions({ nickname: nicknameInput });
+    const parsed = parseJoinCafeOptions({
+      nickname: nicknameInput,
+      avatarId: selectedAvatar,
+    });
     if (!parsed.ok) {
       setFieldError(parsed.error);
       return;
     }
 
     setFieldError(null);
-    useSessionStore.getState().setConnecting(parsed.data.nickname);
+    useSessionStore.getState().setConnecting(parsed.data.nickname, parsed.data.avatarId);
 
     if (roomRef.current) {
       intentionalLeaveRef.current = true;
       await roomRef.current.leave(true);
       roomRef.current = null;
+      setActiveRoom(null);
     }
 
     intentionalLeaveRef.current = false;
 
     try {
-      const room = await joinCafeRoom(parsed.data.nickname);
+      const room = await joinCafeRoom(parsed.data.nickname, parsed.data.avatarId);
       roomRef.current = room;
+      setActiveRoom(room);
 
-      const syncFromRoomState = (nextState: unknown): void => {
+      const syncRosterFromState = (nextState: unknown, isInitialSync: boolean): void => {
         const snapshot = extractCafeState(nextState);
+        const store = useSessionStore.getState();
+
+        if (!isInitialSync && !hasRosterChanged(store.players, snapshot.players)) {
+          return;
+        }
+
         const selfPlayer = snapshot.players.find(
           (player) => player.sessionId === room.sessionId,
         );
-        useSessionStore.getState().setConnected({
+
+        store.setConnected({
           roomId: room.roomId,
           sessionId: room.sessionId,
           nickname: selfPlayer?.nickname ?? parsed.data.nickname,
+          avatarId: selfPlayer?.avatarId ?? parsed.data.avatarId,
           maxClients: snapshot.maxClients,
           players: snapshot.players,
         });
       };
 
       room.onStateChange((nextState) => {
-        syncFromRoomState(nextState);
+        syncRosterFromState(nextState, false);
       });
 
       room.onError((_code, message) => {
@@ -131,6 +150,7 @@ export function LobbyEntry() {
         const wasIntentional = intentionalLeaveRef.current;
         intentionalLeaveRef.current = false;
         roomRef.current = null;
+        setActiveRoom(null);
 
         if (wasIntentional) {
           useSessionStore.getState().reset();
@@ -140,28 +160,44 @@ export function LobbyEntry() {
         useSessionStore.getState().setError("Đã mất kết nối khỏi phòng quán cờ.");
       });
 
-      syncFromRoomState(room.state);
+      syncRosterFromState(room.state, true);
     } catch (error: unknown) {
+      setActiveRoom(null);
       useSessionStore.getState().setServerHealth("offline");
       useSessionStore.getState().setError(formatErrorMessage(error));
     }
   }
 
   async function handleLeaveRoom(): Promise<void> {
-    const activeRoom = roomRef.current;
-    if (!activeRoom) {
+    const active = roomRef.current;
+    if (!active) {
+      setActiveRoom(null);
       useSessionStore.getState().reset();
       return;
     }
 
     intentionalLeaveRef.current = true;
     roomRef.current = null;
-    await activeRoom.leave(true);
+    setActiveRoom(null);
+    await active.leave(true);
     useSessionStore.getState().reset();
   }
 
   const isConnecting = status === "connecting";
   const isConnected = status === "connected";
+  const selectedPreset = getAvatarPreset(selectedAvatar);
+
+  if (isConnected && activeRoom) {
+    return (
+      <SceneViewport
+        room={activeRoom}
+        nickname={connectedNickname}
+        players={players}
+        maxClients={maxClients}
+        onLeaveRoom={handleLeaveRoom}
+      />
+    );
+  }
 
   return (
     <main className="relative min-h-screen w-full overflow-hidden flex items-center justify-center p-6">
@@ -172,199 +208,162 @@ export function LobbyEntry() {
         priority
         className="object-cover"
       />
-      <div className="absolute inset-0 bg-dark-brown/50" />
+      <div className="absolute inset-0 bg-dark-brown/45" />
 
       <div className="absolute top-6 right-6 z-10 flex items-center gap-3">
-        {isConnected ? (
+        <span
+          role="status"
+          className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full border-2 border-dark-brown font-label text-xs font-bold tabular-nums ${
+            serverHealth === "online"
+              ? "bg-leaf-green text-on-leaf-green"
+              : serverHealth === "offline"
+                ? "bg-brick-red text-on-brick-red"
+                : "bg-cream text-on-cream"
+          }`}
+        >
           <span
-            role="status"
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-leaf-green text-on-leaf-green border-2 border-dark-brown font-label text-xs font-bold tabular-nums"
-          >
-            <span className="w-2.5 h-2.5 rounded-full bg-tertiary-95" />
-            <span>
-              {players.length}/{maxClients} người trong quán
-            </span>
-          </span>
-        ) : (
-          <span
-            role="status"
-            className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full border-2 border-dark-brown font-label text-xs font-bold ${
+            className={`w-2.5 h-2.5 rounded-full ${
               serverHealth === "online"
-                ? "bg-leaf-green text-on-leaf-green"
+                ? "bg-tertiary-95"
                 : serverHealth === "offline"
-                  ? "bg-brick-red text-on-brick-red"
-                  : "bg-cream text-on-cream"
+                  ? "bg-secondary-95"
+                  : "bg-warm-yellow"
             }`}
-          >
-            <span
-              className={`w-2.5 h-2.5 rounded-full ${
-                serverHealth === "online"
-                  ? "bg-tertiary-95"
-                  : serverHealth === "offline"
-                    ? "bg-secondary-95"
-                    : "bg-warm-yellow"
-              }`}
-            />
-            <span>
-              {serverHealth === "online"
-                ? "Máy chủ sẵn sàng"
-                : serverHealth === "offline"
-                  ? "Chưa kết nối được máy chủ"
-                  : "Đang kiểm tra máy chủ..."}
-            </span>
+          />
+          <span>
+            {serverHealth === "online"
+              ? onlineCount > 0
+                ? `${onlineCount} người đang chơi`
+                : "Máy chủ sẵn sàng"
+              : serverHealth === "offline"
+                ? "Chưa kết nối được máy chủ"
+                : "Đang kiểm tra máy chủ..."}
           </span>
-        )}
+        </span>
       </div>
 
-      {!isConnected ? (
-        <section className="relative z-10 w-full max-w-xl rounded-3xl bg-cream text-on-cream border-2 border-b-4 border-dark-brown p-8 flex flex-col gap-6">
-          <header className="flex flex-col items-center text-center gap-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-90 text-on-warm-yellow border-2 border-dark-brown text-xs font-bold">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                className="w-4 h-4 fill-none stroke-current"
-                strokeWidth="2"
-              >
-                <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
-                <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
-                <line x1="6" x2="6" y1="2" y2="4" />
-                <line x1="10" x2="10" y1="2" y2="4" />
-                <line x1="14" x2="14" y1="2" y2="4" />
-              </svg>
-              <span>Cờ vua 3D trực tuyến</span>
-            </div>
-
-            <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-on-cream">
-              Quán Cờ Vỉa Hè
-            </h1>
-            <p className="text-base font-semibold text-on-surface-variant">
-              Nhập biệt danh để bước vào sảnh quán cờ và gặp gỡ anh em phố cổ.
-            </p>
-          </header>
-
-          <form onSubmit={handleJoinSubmit} className="flex flex-col gap-5" noValidate>
-            <label className="flex flex-col gap-2 w-full">
-              <span className="text-sm font-extrabold text-on-cream">
-                Biệt danh của bạn
-              </span>
-              <input
-                id="nickname-input"
-                name="nickname"
-                type="text"
-                value={nicknameInput}
-                maxLength={NICKNAME_MAX_LENGTH}
-                disabled={isConnecting}
-                onChange={(event) => {
-                  setNicknameInput(event.target.value);
-                  if (fieldError) {
-                    setFieldError(null);
-                  }
-                }}
-                placeholder={`Từ ${NICKNAME_MIN_LENGTH} đến ${NICKNAME_MAX_LENGTH} ký tự...`}
-                className="w-full rounded-2xl bg-surface-container-low text-on-surface placeholder:text-on-surface-variant border-2 border-dark-brown px-4 py-3 text-base font-semibold focus:outline-none focus:ring-2 focus:ring-warm-yellow disabled:opacity-60"
-              />
-              <span className="text-xs font-semibold text-on-surface-variant">
-                Hỗ trợ tiếng Việt có dấu ({NICKNAME_MIN_LENGTH}–{NICKNAME_MAX_LENGTH} ký tự).
-              </span>
-            </label>
-
-            {fieldError || errorMessage ? (
-              <div
-                role="alert"
-                className="rounded-xl bg-error-container text-on-error-container border-2 border-dark-brown px-4 py-3 text-sm font-bold"
-              >
-                {fieldError ?? errorMessage}
-              </div>
-            ) : null}
-
-            <button
-              type="submit"
-              disabled={isConnecting}
-              className="w-full rounded-2xl bg-warm-yellow text-on-warm-yellow border-2 border-b-4 border-dark-brown px-6 py-3.5 text-lg font-extrabold hover:bg-primary-90 active:translate-y-0.5 active:border-b-2 transition-transform duration-100 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+      <section className="relative z-10 w-full max-w-2xl rounded-3xl bg-cream text-on-cream border-2 border-b-4 border-dark-brown p-7 sm:p-8 flex flex-col gap-6">
+        <header className="flex flex-col items-center text-center gap-1.5">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-90 text-on-warm-yellow border-2 border-dark-brown text-xs font-bold">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="w-4 h-4 fill-none stroke-current"
+              strokeWidth="2"
             >
-              {isConnecting ? "Đang vào quán..." : "Vào quán"}
-            </button>
-          </form>
-        </section>
-      ) : (
-        <section className="relative z-10 w-full max-w-2xl rounded-3xl bg-cream/95 text-on-cream border-2 border-b-4 border-dark-brown p-8 flex flex-col gap-6">
-          <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-outline-variant pb-4">
-            <div className="flex flex-col gap-1">
-              <div className="inline-flex items-center gap-2 text-xs font-extrabold text-tertiary-30">
-                <span className="w-2.5 h-2.5 rounded-full bg-leaf-green border border-dark-brown" />
-                <span>Đã kết nối vào sảnh quán cờ</span>
-              </div>
-              <h1 className="font-display text-3xl font-extrabold text-on-cream">
-                Xin chào, {connectedNickname}
-              </h1>
-              <p className="text-xs font-mono font-semibold text-on-surface-variant tabular-nums">
-                Phòng: {roomId} • Phiên: {sessionId}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleLeaveRoom}
-              className="rounded-xl bg-brick-red text-on-brick-red border-2 border-b-4 border-dark-brown px-4 py-2 text-sm font-extrabold hover:opacity-95 active:translate-y-0.5 active:border-b-2 transition-transform duration-100 cursor-pointer"
-            >
-              Rời quán
-            </button>
-          </header>
-
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-extrabold text-on-cream">
-                Khách đang có mặt trong quán
-              </h2>
-              <span className="font-mono text-sm font-bold text-secondary-30 tabular-nums">
-                {players.length}/{maxClients}
-              </span>
-            </div>
-
-            <ul className="flex flex-col gap-2 max-h-64 overflow-y-auto pr-1">
-              {players.map((player) => {
-                const isSelf = player.sessionId === sessionId;
-                return (
-                  <li
-                    key={player.sessionId}
-                    className={`flex items-center justify-between rounded-2xl border-2 border-dark-brown px-4 py-3 ${
-                      isSelf ? "bg-primary-90" : "bg-surface-container-low"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-8 h-8 rounded-xl bg-warm-yellow text-on-warm-yellow border-2 border-dark-brown flex items-center justify-center font-display font-extrabold text-sm shrink-0">
-                        {player.nickname.slice(0, 1).toUpperCase()}
-                      </span>
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-bold text-sm text-on-cream truncate">
-                          {player.nickname}{" "}
-                          {isSelf ? (
-                            <span className="text-secondary-30">(Bạn)</span>
-                          ) : null}
-                        </span>
-                        <span className="font-mono text-xs text-on-surface-variant truncate">
-                          {player.sessionId}
-                        </span>
-                      </div>
-                    </div>
-
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-leaf-green text-on-leaf-green border border-dark-brown text-xs font-bold shrink-0">
-                      <span className="w-2 h-2 rounded-full bg-tertiary-95" />
-                      <span>Trực tuyến</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+              <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+              <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+              <line x1="6" x2="6" y1="2" y2="4" />
+              <line x1="10" x2="10" y1="2" y2="4" />
+              <line x1="14" x2="14" y1="2" y2="4" />
+            </svg>
+            <span>Cờ vua 3D trực tuyến</span>
           </div>
 
-          <footer className="rounded-2xl bg-surface-container-high border-2 border-outline-variant px-4 py-3 text-xs font-semibold text-on-surface-variant">
-            Phase 0 hoàn tất kết nối thời gian thực WebSocket với Colyseus 0.18. Mở thêm tab
-            trình duyệt khác để kiểm tra danh sách khách đồng bộ trực tiếp.
-          </footer>
-        </section>
-      )}
+          <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-on-cream">
+            Quán Cờ Vỉa Hè
+          </h1>
+          <p className="text-base font-semibold text-on-surface-variant">
+            Chọn nhân vật, gọi ly cà phê sữa đá và so tài cùng anh em phố cổ.
+          </p>
+        </header>
+
+        <form onSubmit={handleJoinSubmit} className="flex flex-col gap-5" noValidate>
+          <label className="flex flex-col gap-1.5 w-full">
+            <span className="text-sm font-extrabold text-on-cream">
+              Biệt danh của bạn
+            </span>
+            <input
+              id="nickname-input"
+              name="nickname"
+              type="text"
+              value={nicknameInput}
+              maxLength={NICKNAME_MAX_LENGTH}
+              disabled={isConnecting}
+              onChange={(event) => {
+                setNicknameInput(event.target.value);
+                if (fieldError) {
+                  setFieldError(null);
+                }
+              }}
+              placeholder={`Từ ${NICKNAME_MIN_LENGTH} đến ${NICKNAME_MAX_LENGTH} ký tự...`}
+              className="w-full rounded-2xl bg-surface-container-low text-on-surface placeholder:text-on-surface-variant border-2 border-dark-brown px-4 py-3 text-base font-semibold focus:outline-none focus:ring-2 focus:ring-warm-yellow disabled:opacity-60"
+            />
+          </label>
+
+          {/* Character Picker matching Stitch UI */}
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-extrabold text-on-cream">
+                Chọn nhân vật
+              </span>
+              <span className="text-xs font-bold text-secondary-30">
+                Đang chọn: {selectedPreset.label}
+              </span>
+            </div>
+
+            <div
+              className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-stretch"
+              role="radiogroup"
+              aria-label="Chọn nhân vật"
+            >
+              {AVATAR_PRESETS.map((preset) => {
+                const isSelected = preset.id === selectedAvatar;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    disabled={isConnecting}
+                    onClick={() => setSelectedAvatar(preset.id)}
+                    className={`rounded-2xl border-2 border-b-4 border-dark-brown p-3 flex flex-col items-center gap-2 text-center transition-transform duration-100 hover:-translate-y-0.5 cursor-pointer disabled:opacity-60 ${
+                      isSelected
+                        ? "bg-warm-yellow text-on-warm-yellow"
+                        : "bg-surface-container-low text-on-surface hover:bg-primary-95"
+                    }`}
+                  >
+                    <div className="relative w-16 h-16 rounded-xl bg-cream border-2 border-dark-brown overflow-hidden shrink-0">
+                      <Image
+                        src={preset.imageSrc}
+                        alt={preset.label}
+                        fill
+                        sizes="64px"
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="font-title text-sm font-extrabold leading-tight">
+                        {preset.label}
+                      </span>
+                      <span className="text-[11px] font-semibold opacity-80 leading-tight mt-0.5">
+                        {preset.subtitle}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {fieldError || errorMessage ? (
+            <div
+              role="alert"
+              className="rounded-xl bg-error-container text-on-error-container border-2 border-dark-brown px-4 py-3 text-sm font-bold"
+            >
+              {fieldError ?? errorMessage}
+            </div>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={isConnecting}
+            className="w-full rounded-2xl bg-warm-yellow text-on-warm-yellow border-2 border-b-4 border-dark-brown px-6 py-3.5 text-lg font-extrabold hover:bg-primary-90 active:translate-y-0.5 active:border-b-2 transition-transform duration-100 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {isConnecting ? "Đang vào quán..." : "Vào quán"}
+          </button>
+        </form>
+      </section>
     </main>
   );
 }

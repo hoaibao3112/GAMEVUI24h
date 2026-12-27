@@ -1,14 +1,20 @@
 import { Client, type Room } from "@colyseus/sdk";
 import {
   CAFE_ROOM_NAME,
+  CLIENT_MESSAGE,
+  DEFAULT_AVATAR_ID,
   DEFAULT_GAME_HTTP_URL,
   DEFAULT_GAME_WS_URL,
   MAX_CLIENTS_PER_ROOM,
   healthResponseSchema,
   parseJoinCafeOptions,
   playerSnapshotSchema,
+  playerTransformSchema,
+  type AvatarId,
   type HealthResponse,
+  type MoveIntentPayload,
   type PlayerSnapshot,
+  type PlayerTransform,
 } from "@quan-co/shared";
 
 export interface CafeClientState {
@@ -104,8 +110,33 @@ export function extractCafeState(state: unknown): CafeStateSnapshot {
   };
 }
 
-export async function joinCafeRoom(rawNickname: string): Promise<CafeClientRoom> {
-  const parsed = parseJoinCafeOptions({ nickname: rawNickname });
+export function readPlayerTransformFromRoom(
+  room: CafeClientRoom,
+  sessionId: string,
+): PlayerTransform | null {
+  const playersMap = room.state?.players;
+  if (!playersMap || typeof playersMap.get !== "function") {
+    return null;
+  }
+
+  const rawPlayer = playersMap.get(sessionId);
+  if (!rawPlayer) {
+    return null;
+  }
+
+  const parsed = playerTransformSchema.safeParse(rawPlayer);
+  return parsed.success ? parsed.data : null;
+}
+
+export function sendMoveIntent(room: CafeClientRoom, payload: MoveIntentPayload): void {
+  room.send(CLIENT_MESSAGE.MOVE, payload);
+}
+
+export async function joinCafeRoom(
+  rawNickname: string,
+  avatarId: AvatarId = DEFAULT_AVATAR_ID,
+): Promise<CafeClientRoom> {
+  const parsed = parseJoinCafeOptions({ nickname: rawNickname, avatarId });
   if (!parsed.ok) {
     throw new Error(parsed.error);
   }
@@ -113,5 +144,6 @@ export async function joinCafeRoom(rawNickname: string): Promise<CafeClientRoom>
   const client = new Client(getGameWsUrl());
   return client.joinOrCreate<CafeClientState>(CAFE_ROOM_NAME, {
     nickname: parsed.data.nickname,
+    avatarId: parsed.data.avatarId,
   });
 }
