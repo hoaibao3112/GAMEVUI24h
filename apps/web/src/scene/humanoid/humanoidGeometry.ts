@@ -5,8 +5,11 @@ import type { HairStyle } from "@/scene/humanoid/humanoidConfigs";
 export interface HumanoidGeometryPool {
   readonly head: THREE.BufferGeometry;
   readonly nose: THREE.BufferGeometry;
-  readonly ear: THREE.BufferGeometry;
+  readonly ears: THREE.BufferGeometry;
   readonly eyelid: THREE.BufferGeometry;
+  readonly glassesFrame: THREE.BufferGeometry;
+  readonly backpackStraps: THREE.BufferGeometry;
+  readonly lanyardStraps: THREE.BufferGeometry;
   readonly neck: THREE.BufferGeometry;
   readonly torso: THREE.BufferGeometry;
   readonly pelvis: THREE.BufferGeometry;
@@ -26,9 +29,9 @@ export interface HumanoidGeometryPool {
   dispose: () => void;
 }
 
-function mergeNormalizedParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+export function mergeNormalizedParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const nonIndexed = parts.map((part) => {
-    const clean = part.index ? part.toNonIndexed() : part;
+    const clean = part.index ? part.toNonIndexed() : part.clone();
     if (!clean.getAttribute("uv")) {
       const count = clean.getAttribute("position").count;
       clean.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(count * 2), 2));
@@ -110,10 +113,50 @@ function buildNoseGeometry(): THREE.BufferGeometry {
   return geom;
 }
 
-function buildEarGeometry(): THREE.BufferGeometry {
-  const geom = new THREE.SphereGeometry(0.032, 10, 8);
-  geom.scale(0.32, 0.95, 0.58);
-  return geom;
+function buildEarsGeometry(): THREE.BufferGeometry {
+  const left = new THREE.SphereGeometry(0.032, 10, 8);
+  left.scale(0.32, 0.95, 0.58);
+  left.translate(-0.142, -0.004, 0.01);
+  const right = new THREE.SphereGeometry(0.032, 10, 8);
+  right.scale(0.32, 0.95, 0.58);
+  right.translate(0.142, -0.004, 0.01);
+  return mergeNormalizedParts([left, right]);
+}
+
+function buildGlassesFrameGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const lx of [-0.048, 0.048]) {
+    const topBar = new THREE.BoxGeometry(0.056, 0.007, 0.012);
+    topBar.translate(lx, 0.017, 0);
+    const botBar = new THREE.BoxGeometry(0.056, 0.007, 0.012);
+    botBar.translate(lx, -0.017, 0);
+    const leftBar = new THREE.BoxGeometry(0.007, 0.036, 0.012);
+    leftBar.translate(lx - 0.025, 0, 0);
+    const rightBar = new THREE.BoxGeometry(0.007, 0.036, 0.012);
+    rightBar.translate(lx + 0.025, 0, 0);
+    parts.push(topBar, botBar, leftBar, rightBar);
+  }
+  const bridge = new THREE.BoxGeometry(0.034, 0.008, 0.01);
+  parts.push(bridge);
+  return mergeNormalizedParts(parts);
+}
+
+function buildBackpackStrapsGeometry(): THREE.BufferGeometry {
+  const left = new THREE.BoxGeometry(0.042, 0.34, 0.045);
+  left.translate(-0.095, 0.28, -0.115);
+  const right = new THREE.BoxGeometry(0.042, 0.34, 0.045);
+  right.translate(0.095, 0.28, -0.115);
+  return mergeNormalizedParts([left, right]);
+}
+
+function buildLanyardStrapsGeometry(): THREE.BufferGeometry {
+  const left = new THREE.BoxGeometry(0.02, 0.22, 0.012);
+  left.rotateZ(-0.3);
+  left.translate(-0.038, 0.1, 0);
+  const right = new THREE.BoxGeometry(0.02, 0.22, 0.012);
+  right.rotateZ(0.3);
+  right.translate(0.038, 0.1, 0);
+  return mergeNormalizedParts([left, right]);
 }
 
 function buildEyelidGeometry(): THREE.BufferGeometry {
@@ -287,8 +330,11 @@ function buildPaperFanGeometry(): THREE.BufferGeometry {
 export function createHumanoidGeometryPool(): HumanoidGeometryPool {
   const head = buildSculptedHeadGeometry();
   const nose = buildNoseGeometry();
-  const ear = buildEarGeometry();
+  const ears = buildEarsGeometry();
   const eyelid = buildEyelidGeometry();
+  const glassesFrame = buildGlassesFrameGeometry();
+  const backpackStraps = buildBackpackStrapsGeometry();
+  const lanyardStraps = buildLanyardStrapsGeometry();
   const neck = new THREE.CylinderGeometry(0.056, 0.068, 0.15, 10);
   const torso = buildTorsoGeometry();
   const pelvis = new THREE.CylinderGeometry(0.142, 0.132, 0.16, 12);
@@ -322,8 +368,11 @@ export function createHumanoidGeometryPool(): HumanoidGeometryPool {
   return {
     head,
     nose,
-    ear,
+    ears,
     eyelid,
+    glassesFrame,
+    backpackStraps,
+    lanyardStraps,
     neck,
     torso,
     pelvis,
@@ -343,8 +392,11 @@ export function createHumanoidGeometryPool(): HumanoidGeometryPool {
     dispose: () => {
       head.dispose();
       nose.dispose();
-      ear.dispose();
+      ears.dispose();
       eyelid.dispose();
+      glassesFrame.dispose();
+      backpackStraps.dispose();
+      lanyardStraps.dispose();
       neck.dispose();
       torso.dispose();
       pelvis.dispose();

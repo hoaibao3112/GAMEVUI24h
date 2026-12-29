@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 export function SkyDome() {
+  const meshRef = useRef<THREE.Mesh | null>(null);
+
   const skyTexture = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
@@ -48,10 +51,21 @@ export function SkyDome() {
     };
   }, [skyTexture]);
 
+  useFrame(({ camera }) => {
+    if (meshRef.current) {
+      meshRef.current.position.set(camera.position.x, 0, camera.position.z);
+    }
+  });
+
   return (
-    <mesh>
-      <sphereGeometry args={[210, 28, 18]} />
-      <meshBasicMaterial map={skyTexture} side={THREE.BackSide} fog={false} />
+    <mesh ref={meshRef} frustumCulled={false} renderOrder={-1}>
+      <sphereGeometry args={[340, 28, 18]} />
+      <meshBasicMaterial
+        map={skyTexture}
+        side={THREE.BackSide}
+        fog={false}
+        depthWrite={false}
+      />
     </mesh>
   );
 }

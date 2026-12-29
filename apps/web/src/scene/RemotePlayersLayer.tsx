@@ -8,12 +8,17 @@ import type { PlayerSnapshot } from "@quan-co/shared";
 import { readPlayerTransformFromRoom, type CafeClientRoom } from "@/lib/colyseusClient";
 import {
   StylizedHuman,
+  applyHumanDistanceLod,
   updateHumanRigAnimation,
   type HumanAnimState,
+  type HumanLodState,
   type HumanRigHandles,
 } from "@/scene/humanoid/StylizedHuman";
 import { getHumanVisualConfig } from "@/scene/humanoid/humanoidConfigs";
 import { lerp, lerpAngleShortest } from "@/scene/interpolation";
+
+const REMOTE_PLAYER_CULL_METERS = 215;
+const REMOTE_NAMETAG_MAX_METERS = 55;
 
 function hashSessionSeed(sessionId: string): number {
   let acc = 0;
@@ -31,7 +36,13 @@ interface RemotePlayerAvatarProps {
 function RemotePlayerAvatar({ room, player }: RemotePlayerAvatarProps) {
   const groupRef = useRef<THREE.Group | null>(null);
   const rigRef = useRef<HumanRigHandles | null>(null);
+  const badgeRef = useRef<HTMLDivElement | null>(null);
   const animStateRef = useRef<HumanAnimState>({ walkCycle: 0, walkBlend: 0 });
+  const lodStateRef = useRef<HumanLodState>({
+    detailVisible: true,
+    shadowsEnabled: true,
+  });
+  const tagVisibleRef = useRef(true);
   const hasInitializedRef = useRef(false);
   const seed = useMemo(() => hashSessionSeed(player.sessionId), [player.sessionId]);
   const cfg = getHumanVisualConfig(player.avatarId);
@@ -66,10 +77,31 @@ function RemotePlayerAvatar({ room, player }: RemotePlayerAvatarProps) {
     group.position.set(nextX, nextY, nextZ);
     group.rotation.y = lerpAngleShortest(group.rotation.y, remote.yaw, alpha);
 
-    const movedMeters = Math.hypot(nextX - prevX, nextZ - prevZ);
-    const speedMetersPerSec = clampedDt > 0.0005 ? movedMeters / clampedDt : 0;
+    const cam = state.camera.position;
+    const distToCamera = Math.hypot(nextX - cam.x, nextZ - cam.z);
+
+    const shouldBeVisible = distToCamera <= REMOTE_PLAYER_CULL_METERS;
+    if (group.visible !== shouldBeVisible) {
+      group.visible = shouldBeVisible;
+    }
+
+    const showTag = distToCamera <= REMOTE_NAMETAG_MAX_METERS;
+    if (tagVisibleRef.current !== showTag) {
+      tagVisibleRef.current = showTag;
+      if (badgeRef.current) {
+        badgeRef.current.style.display = showTag ? "inline-flex" : "none";
+      }
+    }
+
+    if (!shouldBeVisible) {
+      return;
+    }
+
     const rig = rigRef.current;
     if (rig) {
+      applyHumanDistanceLod(rig, lodStateRef.current, distToCamera, 32, 44);
+      const movedMeters = Math.hypot(nextX - prevX, nextZ - prevZ);
+      const speedMetersPerSec = clampedDt > 0.0005 ? movedMeters / clampedDt : 0;
       updateHumanRigAnimation(
         rig,
         animStateRef.current,
@@ -90,7 +122,10 @@ function RemotePlayerAvatar({ room, player }: RemotePlayerAvatarProps) {
 
       {/* Floating player nametag (without per-frame full-scene occlude raycast) */}
       <Html position={[0, tagHeight, 0]} center distanceFactor={9}>
-        <div className="pointer-events-none select-none inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-dark-brown/90 text-cream border-2 border-warm-yellow shadow-sm whitespace-nowrap">
+        <div
+          ref={badgeRef}
+          className="pointer-events-none select-none inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-dark-brown/90 text-cream border-2 border-warm-yellow shadow-sm whitespace-nowrap"
+        >
           <span className="w-2 h-2 rounded-full bg-leaf-green shrink-0" />
           <span className="font-label text-xs font-bold">{player.nickname}</span>
         </div>

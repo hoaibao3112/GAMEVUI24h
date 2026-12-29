@@ -1,6 +1,12 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import {
+  createGeometryCache,
+  createMaterialCache,
+  type GeometryCache,
+  type MaterialCache,
+} from "@/scene/SceneAssetsContext";
 import { createHumanTextureBundle, type HumanTextureBundle } from "@/scene/humanoid/faceTextures";
 import {
   createHumanoidGeometryPool,
@@ -9,7 +15,9 @@ import {
 
 export interface HumanAssetsValue {
   readonly geometries: HumanoidGeometryPool;
+  readonly extraGeometries: GeometryCache;
   readonly textures: HumanTextureBundle;
+  readonly materials: MaterialCache;
 }
 
 const HumanAssetsContext = createContext<HumanAssetsValue | null>(null);
@@ -17,13 +25,17 @@ const HumanAssetsContext = createContext<HumanAssetsValue | null>(null);
 export function HumanAssetsProvider({ children }: { readonly children: ReactNode }) {
   const assets = useMemo<HumanAssetsValue>(() => {
     const geometries = createHumanoidGeometryPool();
+    const extraGeometries = createGeometryCache();
     const textures = createHumanTextureBundle();
-    return { geometries, textures };
+    const materials = createMaterialCache();
+    return { geometries, extraGeometries, textures, materials };
   }, []);
 
   useEffect(() => {
     return () => {
+      assets.materials.dispose();
       assets.textures.dispose();
+      assets.extraGeometries.dispose();
       assets.geometries.dispose();
     };
   }, [assets]);

@@ -13,6 +13,10 @@ import { AreaMapModal } from "@/features/lobby/AreaMapModal";
 import { MiniMapHud } from "@/features/lobby/MiniMapHud";
 import type { CafeClientRoom } from "@/lib/colyseusClient";
 import { getAvatarPreset } from "@/scene/avatars";
+import {
+  ScenePerfHud,
+  useScenePerfTelemetry,
+} from "@/scene/ScenePerfMonitor";
 
 const POINTER_LOCK_TARGET_ID = "cafe-play-surface";
 
@@ -53,6 +57,10 @@ export function SceneViewport({
   const [correctionNotice, setCorrectionNotice] = useState<string | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const localTransformRef = useRef<PlayerTransform>({ x: 0, y: 0, z: 3.6, yaw: 0 });
+  const {
+    visible: perfVisible,
+    channel: perfChannel,
+  } = useScenePerfTelemetry();
 
   useEffect(() => {
     return () => {
@@ -121,6 +129,8 @@ export function SceneViewport({
           players={players}
           lockSelector={`#${POINTER_LOCK_TARGET_ID}`}
           localTransformRef={localTransformRef}
+          perfEnabled={perfVisible}
+          perfChannel={perfChannel}
           onLockChange={handleLockChange}
           onZoneChange={setCurrentZone}
           onPositionCorrection={handlePositionCorrection}
@@ -256,6 +266,8 @@ export function SceneViewport({
           onOpenFullMap={openFullMap}
         />
       </div>
+
+      <ScenePerfHud visible={perfVisible} channel={perfChannel} />
 
       <AreaMapModal
         isOpen={isMapOpen}

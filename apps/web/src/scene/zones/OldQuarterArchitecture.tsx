@@ -1,56 +1,31 @@
 "use client";
 
+import { getZoneById } from "@quan-co/shared";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { useSceneAssets } from "@/scene/SceneAssetsContext";
 import { TABLE_CLUSTERS } from "@/scene/cafeLayout";
 import {
+  ChessTableBaseBatch,
+  ChessTableDetailBatch,
+  LanternBatch,
+  PlasticStoolBatch,
+  ShophouseRowBaseBatch,
+  ShophouseRowDetailBatch,
+  TreeBatch,
+  TreePodsBatch,
+  type LanternPlacement,
+  type PlasticStoolPlacement,
+  type ShophousePlacement,
+  type TreePlacement,
+} from "@/scene/instancing/InstancedPropBatches";
+import {
   DetailedMotorbike,
-  DetailedShophouseRow,
   IcedCoffeeGlass,
-  Lantern,
-  TamarindOrBanyanTree,
   type SceneTexProps,
 } from "@/scene/zones/OldTownSharedProps";
-
-function MoldedPlasticStool({
-  position,
-  color,
-}: {
-  position: [number, number, number];
-  color: string;
-}) {
-  return (
-    <group position={position}>
-      {/* Stool top with vent ring accent */}
-      <mesh position={[0, 0.36, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.37, 0.055, 0.37]} />
-        <meshStandardMaterial color={color} roughness={0.42} />
-      </mesh>
-      <mesh position={[0, 0.39, 0]}>
-        <cylinderGeometry args={[0.045, 0.045, 0.008, 10]} />
-        <meshStandardMaterial color="#231B18" />
-      </mesh>
-      {/* Flared splayed legs */}
-      {[
-        [-0.13, -0.13, -0.08, 0.08],
-        [0.13, -0.13, -0.08, -0.08],
-        [-0.13, 0.13, 0.08, 0.08],
-        [0.13, 0.13, 0.08, -0.08],
-      ].map(([lx, lz, rx, rz], idx) => (
-        <mesh
-          key={`leg-${idx}`}
-          position={[lx ?? 0, 0.18, lz ?? 0]}
-          rotation={[rx ?? 0, 0, rz ?? 0]}
-          castShadow
-        >
-          <boxGeometry args={[0.055, 0.37, 0.055]} />
-          <meshStandardMaterial color={color} roughness={0.45} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
+import { ZoneHighDetail, ZoneLodGroup } from "@/scene/zones/ZoneLodGroup";
 
 function buildMiniChessPieceGeometry(): THREE.BufferGeometry {
   const profile = [
@@ -67,7 +42,40 @@ function buildMiniChessPieceGeometry(): THREE.BufferGeometry {
   return geom;
 }
 
+const CAFE_SHOPHOUSES: readonly ShophousePlacement[] = [
+  { x: -46, z: -42.5, wallColor: "#E2AE58" },
+  { x: -34, z: -42.5, wallColor: "#D9984A" },
+  { x: -22, z: -42.5, wallColor: "#E8BE68" },
+];
+
+const CAFE_LANTERNS: readonly LanternPlacement[] = [
+  { position: [-42, 2.95, -33.2], color: "#F2B441" },
+  { position: [-36, 2.95, -33.2], color: "#E05A34" },
+  { position: [-30, 2.95, -33.2], color: "#F2B441" },
+  { position: [-24, 2.95, -33.2], color: "#E05A34" },
+  { position: [-18, 2.95, -33.2], color: "#F2B441" },
+  { position: [-17.28, 1.86, -34.1], color: "#F2B441" },
+];
+
+const CAFE_TREES: readonly TreePlacement[] = [
+  { position: [-45.5, 0, -23.5], scale: 1.18 },
+  { position: [-45.5, 0, -8.0], scale: 1.08 },
+];
+
+const CAFE_STOOLS: readonly PlasticStoolPlacement[] = TABLE_CLUSTERS.flatMap((table, idx) => [
+  {
+    position: [table.x - 0.72, 0, table.z] as const,
+    color: idx % 2 === 0 ? "#3F7D5A" : "#C4512D",
+  },
+  {
+    position: [table.x + 0.72, 0, table.z] as const,
+    color: idx % 2 === 0 ? "#C4512D" : "#3F7D5A",
+  },
+]);
+
 export function SidewalkChessCafeZone({ textures }: SceneTexProps) {
+  const { geometries, materials } = useSceneAssets();
+  const cafeZone = useMemo(() => getZoneById("cafe"), []);
   const miniPieceGeom = useMemo(() => buildMiniChessPieceGeometry(), []);
 
   useEffect(() => {
@@ -76,268 +84,182 @@ export function SidewalkChessCafeZone({ textures }: SceneTexProps) {
     };
   }, [miniPieceGeom]);
 
+  const g = useMemo(
+    () => ({
+      cafeSign: geometries.box(5.5, 1.55, 0.16),
+      banhMiSign: geometries.box(4.2, 1.25, 0.14),
+      barBase: geometries.box(6.4, 1.12, 1.4),
+      barTop: geometries.box(6.6, 0.09, 1.55),
+      boiler: geometries.cylinder(0.24, 0.26, 0.52, 12),
+      phin: geometries.cylinder(0.044, 0.048, 0.06, 10),
+      tin: geometries.cylinder(0.06, 0.06, 0.15, 10),
+      thermos: geometries.cylinder(0.1, 0.11, 0.36, 12),
+      coolerBody: geometries.box(0.72, 0.56, 0.52),
+      coolerLid: geometries.box(0.76, 0.07, 0.56),
+      menuFront: geometries.box(0.72, 1.05, 0.05),
+      menuBack: geometries.box(0.7, 1.02, 0.04),
+      cartBody: geometries.box(1.64, 0.88, 2.05),
+      cartWheel: geometries.cylinder(0.09, 0.09, 0.06, 10),
+      cartSign: geometries.box(1.5, 0.52, 0.04),
+      cartGlass: geometries.box(1.56, 0.9, 1.96),
+      cartPost: geometries.box(0.06, 0.96, 0.06),
+      cartPot: geometries.cylinder(0.3, 0.28, 0.42, 12),
+      cartBowls: geometries.cylinder(0.16, 0.12, 0.26, 12),
+      cartBulb: geometries.sphere(0.11, 8, 8),
+      cartCanopy: geometries.box(1.92, 0.14, 2.32),
+    }),
+    [geometries],
+  );
+
+  const m = useMemo(
+    () => ({
+      cafeSign: materials.getStandard({
+        map: textures.cafeSign,
+        emissiveMap: textures.cafeSign,
+        emissive: "#FFE4A6",
+        emissiveIntensity: 0.28,
+      }),
+      banhMiSign: materials.getStandard({ map: textures.banhMiSign }),
+      barBase: materials.getStandard({
+        map: textures.woodPlank,
+        bumpMap: textures.woodBump,
+        bumpScale: 0.03,
+        color: "#6E442A",
+        roughness: 0.82,
+      }),
+      cream: materials.getStandard({ color: "#FFF6E5", roughness: 0.35 }),
+      steel: materials.getStandard({ color: "#C8CFD4", metalness: 0.8, roughness: 0.25 }),
+      redTin: materials.getStandard({ color: "#C4512D", roughness: 0.4 }),
+      yellowTin: materials.getStandard({ color: "#F2B441", roughness: 0.4 }),
+      thermos: materials.getStandard({ color: "#C4512D", roughness: 0.38 }),
+      coolerBody: materials.getStandard({ color: "#C4512D", roughness: 0.48 }),
+      coolerLid: materials.getStandard({ color: "#FFF6E5", roughness: 0.45 }),
+      menuBoard: materials.getStandard({ map: textures.menuBoard, roughness: 0.75 }),
+      darkWood: materials.getStandard({ color: "#4E3524" }),
+      cartBody: materials.getStandard({ color: "#3F7D5A", roughness: 0.6 }),
+      cartWheel: materials.getStandard({ color: "#231A16" }),
+      phoSign: materials.getStandard({
+        map: textures.phoSign,
+        emissiveMap: textures.phoSign,
+        emissive: "#FFF0CE",
+        emissiveIntensity: 0.35,
+      }),
+      cartGlass: materials.getStandard({
+        color: "#E6F5FA",
+        transparent: true,
+        opacity: 0.26,
+        roughness: 0.08,
+      }),
+      cartPost: materials.getStandard({ color: "#B8C2C8", metalness: 0.7, roughness: 0.3 }),
+      cartPot: materials.getStandard({ color: "#CFD6DB", metalness: 0.85, roughness: 0.22 }),
+      cartBowls: materials.getStandard({ color: "#FFF6E5", roughness: 0.28 }),
+      cartBulb: materials.getStandard({
+        color: "#FFF6E5",
+        emissive: "#F2B441",
+        emissiveIntensity: 1.6,
+      }),
+      cartCanopy: materials.getStandard({ map: textures.stripedAwning, color: "#F2B441" }),
+    }),
+    [materials, textures],
+  );
+
   return (
     <group>
-      {/* 3 Two-Story Old Quarter Shophouses */}
-      <DetailedShophouseRow
-        xStart={-46}
-        zCenter={-42.5}
-        wallColors={["#E2AE58", "#D9984A", "#E8BE68"]}
-        textures={textures}
-      />
-
-      {/* Main Illuminated Cafe Signboard */}
-      <mesh position={[-34, 4.18, -39.55]} castShadow>
-        <boxGeometry args={[5.5, 1.55, 0.16]} />
-        <meshStandardMaterial
-          map={textures.cafeSign}
-          emissiveMap={textures.cafeSign}
-          emissive="#FFE4A6"
-          emissiveIntensity={0.28}
-        />
-      </mesh>
-
-      {/* Secondary Neighbor Signboards */}
-      <mesh position={[-46, 3.85, -39.6]} castShadow>
-        <boxGeometry args={[4.2, 1.25, 0.14]} />
-        <meshStandardMaterial map={textures.banhMiSign} />
-      </mesh>
-
-      {/* Detailed Sidewalk Coffee Bar Counter */}
-      <group position={[-28, 0, -35.8]}>
-        <mesh position={[0, 0.56, 0]} castShadow receiveShadow>
-          <boxGeometry args={[6.4, 1.12, 1.4]} />
-          <meshStandardMaterial
-            map={textures.woodPlank}
-            bumpMap={textures.woodBump}
-            bumpScale={0.03}
-            color="#6E442A"
-            roughness={0.82}
-          />
-        </mesh>
-        <mesh position={[0, 1.16, 0]} castShadow receiveShadow>
-          <boxGeometry args={[6.6, 0.09, 1.55]} />
-          <meshStandardMaterial color="#FFF6E5" roughness={0.35} />
-        </mesh>
-        {/* Aluminum Espresso / Water Boiler & Phin Drippers */}
-        <mesh position={[1.8, 1.45, -0.1]} castShadow>
-          <cylinderGeometry args={[0.24, 0.26, 0.52, 12]} />
-          <meshStandardMaterial color="#C8CFD4" metalness={0.8} roughness={0.25} />
-        </mesh>
-        {[-1.5, -1.1, -0.7].map((px) => (
-          <group key={`phin-${px}`} position={[px, 1.2, 0.2]}>
-            <IcedCoffeeGlass position={[0, 0, 0]} />
-            <mesh position={[0, 0.19, 0]}>
-              <cylinderGeometry args={[0.044, 0.048, 0.06, 10]} />
-              <meshStandardMaterial color="#C8CFD4" metalness={0.8} roughness={0.25} />
-            </mesh>
-          </group>
-        ))}
-        {/* Condensed milk tins & red thermos */}
-        <mesh position={[0.2, 1.28, -0.2]} castShadow>
-          <cylinderGeometry args={[0.06, 0.06, 0.15, 10]} />
-          <meshStandardMaterial color="#C4512D" roughness={0.4} />
-        </mesh>
-        <mesh position={[0.45, 1.28, -0.18]} castShadow>
-          <cylinderGeometry args={[0.06, 0.06, 0.15, 10]} />
-          <meshStandardMaterial color="#F2B441" roughness={0.4} />
-        </mesh>
-        <mesh position={[0.9, 1.38, -0.15]} castShadow>
-          <cylinderGeometry args={[0.1, 0.11, 0.36, 12]} />
-          <meshStandardMaterial color="#C4512D" roughness={0.38} />
-        </mesh>
-        {/* Plastic Red Ice Cooler Box beside Counter */}
-        <mesh position={[-3.7, 0.28, 0.1]} castShadow receiveShadow>
-          <boxGeometry args={[0.72, 0.56, 0.52]} />
-          <meshStandardMaterial color="#C4512D" roughness={0.48} />
-        </mesh>
-        <mesh position={[-3.7, 0.58, 0.1]}>
-          <boxGeometry args={[0.76, 0.07, 0.56]} />
-          <meshStandardMaterial color="#FFF6E5" roughness={0.45} />
-        </mesh>
-      </group>
-
-      {/* Wooden Chalk Menu A-Frame Board standing by bar entrance */}
-      <group position={[-23.5, 0, -34.2]} rotation={[0, -0.35, 0]}>
-        <mesh position={[0, 0.58, 0.08]} rotation={[-0.18, 0, 0]} castShadow>
-          <boxGeometry args={[0.72, 1.05, 0.05]} />
-          <meshStandardMaterial map={textures.menuBoard} roughness={0.75} />
-        </mesh>
-        <mesh position={[0, 0.56, -0.12]} rotation={[0.2, 0, 0]} castShadow>
-          <boxGeometry args={[0.7, 1.02, 0.04]} />
-          <meshStandardMaterial color="#4E3524" />
-        </mesh>
-      </group>
-
-      {/* Detailed Glass-Cabinet Pho & Lemon Tea Pushcart (Xe Phở Kính) */}
-      <group position={[-18.2, 0, -35.2]}>
-        {/* Lower painted steel cart body & 4 caster wheels */}
-        <mesh position={[0, 0.54, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.64, 0.88, 2.05]} />
-          <meshStandardMaterial color="#3F7D5A" roughness={0.6} />
-        </mesh>
-        {[-0.68, 0.68].map((wx) =>
-          [-0.85, 0.85].map((wz) => (
-            <mesh key={`cwh-${wx}-${wz}`} position={[wx, 0.09, wz]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.09, 0.09, 0.06, 10]} />
-              <meshStandardMaterial color="#231A16" />
-            </mesh>
-          )),
-        )}
-        {/* Illuminated Pho Signage on lower front panel */}
-        <mesh position={[0, 0.56, 1.04]}>
-          <boxGeometry args={[1.5, 0.52, 0.04]} />
-          <meshStandardMaterial
-            map={textures.phoSign}
-            emissiveMap={textures.phoSign}
-            emissive="#FFF0CE"
-            emissiveIntensity={0.35}
-          />
-        </mesh>
-        {/* Transparent Glass Cabinet Frame & Glowing Interior */}
-        <mesh position={[0, 1.45, 0]}>
-          <boxGeometry args={[1.56, 0.9, 1.96]} />
-          <meshStandardMaterial color="#E6F5FA" transparent opacity={0.26} roughness={0.08} />
-        </mesh>
-        {[-0.77, 0.77].map((px) =>
-          [-0.96, 0.96].map((pz) => (
-            <mesh key={`gframe-${px}-${pz}`} position={[px, 1.45, pz]}>
-              <boxGeometry args={[0.06, 0.96, 0.06]} />
-              <meshStandardMaterial color="#B8C2C8" metalness={0.7} roughness={0.3} />
-            </mesh>
-          )),
-        )}
-        {/* Stainless Broth Pot & Stacked Porcelain Bowls inside Cabinet */}
-        <mesh position={[-0.36, 1.2, 0.35]} castShadow>
-          <cylinderGeometry args={[0.3, 0.28, 0.42, 12]} />
-          <meshStandardMaterial color="#CFD6DB" metalness={0.85} roughness={0.22} />
-        </mesh>
-        <mesh position={[0.35, 1.12, -0.35]}>
-          <cylinderGeometry args={[0.16, 0.12, 0.26, 12]} />
-          <meshStandardMaterial color="#FFF6E5" roughness={0.28} />
-        </mesh>
-        {/* Warm cabinet roof bulb + striped canopy */}
-        <mesh position={[0, 1.85, 0]}>
-          <sphereGeometry args={[0.11, 8, 8]} />
-          <meshStandardMaterial color="#FFF6E5" emissive="#F2B441" emissiveIntensity={1.6} />
-        </mesh>
-        <mesh position={[0, 2.02, 0]} castShadow>
-          <boxGeometry args={[1.92, 0.14, 2.32]} />
-          <meshStandardMaterial map={textures.stripedAwning} color="#F2B441" />
-        </mesh>
-        <Lantern position={[0.92, 1.86, 1.1]} color="#F2B441" />
-      </group>
-
-      {/* String Lanterns crisscrossing the Veranda Courtyard */}
-      {[-42, -36, -30, -24, -18].map((lx, idx) => (
-        <Lantern
-          key={`cafe-lantern-${lx}`}
-          position={[lx, 2.95, -33.2]}
-          color={idx % 2 === 0 ? "#F2B441" : "#E05A34"}
-        />
+      {/* Keep physics colliders permanent outside visual LOD */}
+      {TABLE_CLUSTERS.map((table) => (
+        <RigidBody key={table.id} type="fixed" colliders={false} position={[table.x, 0, table.z]}>
+          <CuboidCollider args={[0.92, 0.45, 0.74]} position={[0, 0.45, 0]} />
+        </RigidBody>
       ))}
 
-      {/* Shade Tamarind Trees */}
-      <TamarindOrBanyanTree position={[-45.5, 0, -23.5]} scale={1.18} />
-      <TamarindOrBanyanTree position={[-45.5, 0, -8.0]} scale={1.08} />
+      <ZoneLodGroup bounds={cafeZone.bounds}>
+        <ShophouseRowBaseBatch houses={CAFE_SHOPHOUSES} textures={textures} />
 
-      {/* Parked Honda Wave / Dream Motorbikes */}
-      <DetailedMotorbike position={[-49.8, 0, -31.2]} rotationY={-0.35} bodyColor="#3F7D5A" />
-      <DetailedMotorbike position={[-49.8, 0, -29.6]} rotationY={-0.3} bodyColor="#C4512D" />
+        {/* Main Illuminated Cafe Signboard */}
+        <mesh position={[-34, 4.18, -39.55]} geometry={g.cafeSign} material={m.cafeSign} castShadow />
 
-      {/* 10 Chess Table Clusters with Lathe Chess Pieces, Clocks, Coffee & Molded Stools */}
-      {TABLE_CLUSTERS.map((table, idx) => (
-        <group key={table.id} position={[table.x, 0, table.z]}>
-          <RigidBody type="fixed" colliders={false}>
-            <CuboidCollider args={[0.92, 0.45, 0.74]} position={[0, 0.45, 0]} />
-          </RigidBody>
+        {/* Secondary Neighbor Signboards */}
+        <mesh position={[-46, 3.85, -39.6]} geometry={g.banhMiSign} material={m.banhMiSign} castShadow />
 
-          {/* Timber Table Top & Apron Rails */}
-          <mesh position={[0, 0.56, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.98, 0.08, 0.82]} />
-            <meshStandardMaterial
-              map={textures.woodPlank}
-              bumpMap={textures.woodBump}
-              bumpScale={0.02}
-              color="#855333"
-              roughness={0.75}
-            />
-          </mesh>
-          <mesh position={[0, 0.47, 0]}>
-            <boxGeometry args={[0.8, 0.08, 0.64]} />
-            <meshStandardMaterial color="#5B3725" />
-          </mesh>
-          {[-0.38, 0.38].map((lx) =>
-            [-0.3, 0.3].map((lz) => (
-              <mesh key={`leg-${lx}-${lz}`} position={[lx, 0.26, lz]} castShadow>
-                <boxGeometry args={[0.07, 0.52, 0.07]} />
-                <meshStandardMaterial color="#4E3524" />
-              </mesh>
+        {/* Detailed Sidewalk Coffee Bar Counter */}
+        <group position={[-28, 0, -35.8]}>
+          <mesh position={[0, 0.56, 0]} geometry={g.barBase} material={m.barBase} castShadow receiveShadow />
+          <mesh position={[0, 1.16, 0]} geometry={g.barTop} material={m.cream} castShadow receiveShadow />
+          <mesh position={[1.8, 1.45, -0.1]} geometry={g.boiler} material={m.steel} castShadow />
+          <mesh position={[-3.7, 0.28, 0.1]} geometry={g.coolerBody} material={m.coolerBody} castShadow receiveShadow />
+          <mesh position={[-3.7, 0.58, 0.1]} geometry={g.coolerLid} material={m.coolerLid} />
+        </group>
+
+        {/* Wooden Chalk Menu A-Frame Board */}
+        <group position={[-23.5, 0, -34.2]} rotation={[0, -0.35, 0]}>
+          <mesh position={[0, 0.58, 0.08]} rotation={[-0.18, 0, 0]} geometry={g.menuFront} material={m.menuBoard} castShadow />
+          <mesh position={[0, 0.56, -0.12]} rotation={[0.2, 0, 0]} geometry={g.menuBack} material={m.darkWood} castShadow />
+        </group>
+
+        {/* Pho Pushcart Main Shell & Structural Frame/Wheels */}
+        <group position={[-18.2, 0, -35.2]}>
+          <mesh position={[0, 0.54, 0]} geometry={g.cartBody} material={m.cartBody} castShadow receiveShadow />
+          {[-0.68, 0.68].map((wx) =>
+            [-0.85, 0.85].map((wz) => (
+              <mesh
+                key={`cwh-${wx}-${wz}`}
+                position={[wx, 0.09, wz]}
+                rotation={[0, 0, Math.PI / 2]}
+                geometry={g.cartWheel}
+                material={m.cartWheel}
+              />
             )),
           )}
-
-          {/* 8x8 Chessboard */}
-          <mesh position={[0, 0.614, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.5, 0.032, 0.5]} />
-            <meshStandardMaterial map={textures.chessboard} roughness={0.42} />
-          </mesh>
-
-          {/* Carved LatheGeometry Chess Pieces */}
-          {[
-            { x: -0.11, z: -0.09, white: true, scale: 1.0 },
-            { x: 0.06, z: -0.03, white: true, scale: 1.2 },
-            { x: -0.02, z: -0.14, white: true, scale: 0.85 },
-            { x: 0.09, z: 0.1, white: false, scale: 1.2 },
-            { x: -0.09, z: 0.12, white: false, scale: 1.0 },
-            { x: 0.02, z: 0.16, white: false, scale: 0.85 },
-          ].map((p, pIdx) => (
-            <mesh
-              key={`cp-${pIdx}`}
-              geometry={miniPieceGeom}
-              position={[p.x, 0.63, p.z]}
-              scale={[p.scale, p.scale, p.scale]}
-              castShadow
-            >
-              <meshStandardMaterial
-                color={p.white ? "#FFF6E5" : "#2E2019"}
-                roughness={0.35}
+          <mesh position={[0, 0.56, 1.04]} geometry={g.cartSign} material={m.phoSign} />
+          <mesh position={[0, 1.45, 0]} geometry={g.cartGlass} material={m.cartGlass} />
+          {[-0.77, 0.77].map((px) =>
+            [-0.96, 0.96].map((pz) => (
+              <mesh
+                key={`gframe-${px}-${pz}`}
+                position={[px, 1.45, pz]}
+                geometry={g.cartPost}
+                material={m.cartPost}
               />
-            </mesh>
-          ))}
+            )),
+          )}
+          <mesh position={[0, 1.85, 0]} geometry={g.cartBulb} material={m.cartBulb} />
+          <mesh position={[0, 2.02, 0]} geometry={g.cartCanopy} material={m.cartCanopy} castShadow />
+        </group>
 
-          {/* Twin Analog Chess Clock beside board */}
-          <group position={[-0.35, 0.635, 0.18]}>
-            <mesh castShadow>
-              <boxGeometry args={[0.07, 0.07, 0.16]} />
-              <meshStandardMaterial color="#3E2618" />
-            </mesh>
-            <mesh position={[0.038, 0, -0.038]}>
-              <cylinderGeometry args={[0.024, 0.024, 0.01, 10]} />
-              <meshStandardMaterial color="#FFF6E5" />
-            </mesh>
-            <mesh position={[0.038, 0, 0.038]}>
-              <cylinderGeometry args={[0.024, 0.024, 0.01, 10]} />
-              <meshStandardMaterial color="#FFF6E5" />
-            </mesh>
+        <LanternBatch lanterns={CAFE_LANTERNS} />
+        <TreeBatch trees={CAFE_TREES} />
+
+        <DetailedMotorbike position={[-49.8, 0, -31.2]} rotationY={-0.35} bodyColor="#3F7D5A" />
+        <DetailedMotorbike position={[-49.8, 0, -29.6]} rotationY={-0.3} bodyColor="#C4512D" />
+
+        <ChessTableBaseBatch tables={TABLE_CLUSTERS} textures={textures} />
+        <PlasticStoolBatch stools={CAFE_STOOLS} />
+
+        <ZoneHighDetail>
+          <ShophouseRowDetailBatch houses={CAFE_SHOPHOUSES} />
+          <ChessTableDetailBatch tables={TABLE_CLUSTERS} textures={textures} miniPieceGeom={miniPieceGeom} />
+          <TreePodsBatch trees={CAFE_TREES} />
+
+          {/* Bar counter fine props */}
+          <group position={[-28, 0, -35.8]}>
+            {[-1.5, -1.1, -0.7].map((px) => (
+              <group key={`phin-${px}`} position={[px, 1.2, 0.2]}>
+                <IcedCoffeeGlass position={[0, 0, 0]} />
+                <mesh position={[0, 0.19, 0]} geometry={g.phin} material={m.steel} />
+              </group>
+            ))}
+            <mesh position={[0.2, 1.28, -0.2]} geometry={g.tin} material={m.redTin} castShadow />
+            <mesh position={[0.45, 1.28, -0.18]} geometry={g.tin} material={m.yellowTin} castShadow />
+            <mesh position={[0.9, 1.38, -0.15]} geometry={g.thermos} material={m.thermos} castShadow />
           </group>
 
-          {/* Teapot & Iced Milk Coffee */}
-          <IcedCoffeeGlass position={[0.35, 0.6, 0.22]} />
-          <mesh position={[-0.34, 0.65, -0.22]} castShadow>
-            <cylinderGeometry args={[0.058, 0.068, 0.11, 10]} />
-            <meshStandardMaterial color="#A85C3A" roughness={0.45} />
-          </mesh>
-
-          <MoldedPlasticStool
-            position={[-0.72, 0, 0]}
-            color={idx % 2 === 0 ? "#3F7D5A" : "#C4512D"}
-          />
-          <MoldedPlasticStool
-            position={[0.72, 0, 0]}
-            color={idx % 2 === 0 ? "#C4512D" : "#3F7D5A"}
-          />
-        </group>
-      ))}
+          {/* Pho cart fine interior */}
+          <group position={[-18.2, 0, -35.2]}>
+            <mesh position={[-0.36, 1.2, 0.35]} geometry={g.cartPot} material={m.cartPot} castShadow />
+            <mesh position={[0.35, 1.12, -0.35]} geometry={g.cartBowls} material={m.cartBowls} />
+          </group>
+        </ZoneHighDetail>
+      </ZoneLodGroup>
     </group>
   );
 }

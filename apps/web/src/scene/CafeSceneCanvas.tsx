@@ -12,11 +12,17 @@ import {
 } from "@quan-co/shared";
 import type { CafeClientRoom } from "@/lib/colyseusClient";
 import { AmbientWorld } from "@/scene/AmbientWorld";
-import { BOUNDARY_COLLIDERS, PROP_COLLIDERS } from "@/scene/cafeLayout";
-import { HumanAssetsProvider } from "@/scene/humanoid/HumanAssetsContext";
+import { FollowSunLight } from "@/scene/FollowSunLight";
 import { LocalPlayerController } from "@/scene/LocalPlayerController";
 import { RemotePlayersLayer } from "@/scene/RemotePlayersLayer";
+import { SceneAssetsProvider } from "@/scene/SceneAssetsContext";
+import {
+  ScenePerfProbe,
+  type ScenePerfChannel,
+} from "@/scene/ScenePerfMonitor";
 import { SkyDome } from "@/scene/SkyDome";
+import { BOUNDARY_COLLIDERS, PROP_COLLIDERS } from "@/scene/cafeLayout";
+import { HumanAssetsProvider } from "@/scene/humanoid/HumanAssetsContext";
 import { createCafeTextureSet } from "@/scene/proceduralTextures";
 import {
   MainCrossroadsLandmarks,
@@ -68,6 +74,8 @@ export interface CafeSceneCanvasProps {
   readonly players: readonly PlayerSnapshot[];
   readonly lockSelector: string;
   readonly localTransformRef: MutableRefObject<PlayerTransform>;
+  readonly perfEnabled: boolean;
+  readonly perfChannel: ScenePerfChannel;
   readonly onLockChange: (locked: boolean) => void;
   readonly onZoneChange: (zone: TownZoneDefinition) => void;
   readonly onPositionCorrection: (correction: PositionCorrectionPayload) => void;
@@ -78,6 +86,8 @@ export function CafeSceneCanvas({
   players,
   lockSelector,
   localTransformRef,
+  perfEnabled,
+  perfChannel,
   onLockChange,
   onZoneChange,
   onPositionCorrection,
@@ -86,47 +96,35 @@ export function CafeSceneCanvas({
     <Canvas
       shadows
       dpr={[1, 2]}
-      camera={{ fov: 70, near: 0.1, far: 280, position: [0, PLAYER_EYE_HEIGHT, 3.6] }}
+      camera={{ fov: 70, near: 0.1, far: 420, position: [0, PLAYER_EYE_HEIGHT, 3.6] }}
     >
       <color attach="background" args={["#EDAD73"]} />
-      <fog attach="fog" args={["#EDAD73", 54, 174]} />
+      <fog attach="fog" args={["#EDAD73", 68, 205]} />
 
       <ambientLight intensity={0.6} color="#FFF0D6" />
       <hemisphereLight args={["#FFD494", "#5A3E2B", 0.76]} />
-      <directionalLight
-        position={[-34, 34, 28]}
-        intensity={1.8}
-        color="#FFDA9E"
-        castShadow
-        shadow-bias={-0.0005}
-        shadow-normalBias={0.02}
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
-        shadow-camera-left={-52}
-        shadow-camera-right={52}
-        shadow-camera-top={52}
-        shadow-camera-bottom={-52}
-        shadow-camera-near={1}
-        shadow-camera-far={150}
-      />
+      <FollowSunLight />
 
       <SkyDome />
+      <ScenePerfProbe enabled={perfEnabled} channel={perfChannel} />
 
-      <HumanAssetsProvider>
-        <Physics gravity={[0, 0, 0]}>
-          <OldTownWorld />
-          <LocalPlayerController
-            room={room}
-            lockSelector={lockSelector}
-            localTransformRef={localTransformRef}
-            onLockChange={onLockChange}
-            onZoneChange={onZoneChange}
-            onPositionCorrection={onPositionCorrection}
-          />
-        </Physics>
+      <SceneAssetsProvider>
+        <HumanAssetsProvider>
+          <Physics gravity={[0, 0, 0]}>
+            <OldTownWorld />
+            <LocalPlayerController
+              room={room}
+              lockSelector={lockSelector}
+              localTransformRef={localTransformRef}
+              onLockChange={onLockChange}
+              onZoneChange={onZoneChange}
+              onPositionCorrection={onPositionCorrection}
+            />
+          </Physics>
 
-        <RemotePlayersLayer room={room} players={players} selfSessionId={room.sessionId} />
-      </HumanAssetsProvider>
+          <RemotePlayersLayer room={room} players={players} selfSessionId={room.sessionId} />
+        </HumanAssetsProvider>
+      </SceneAssetsProvider>
     </Canvas>
   );
 }

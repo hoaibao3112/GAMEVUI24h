@@ -1,7 +1,7 @@
 "use client";
 
-import { forwardRef, useImperativeHandle, useRef } from "react";
-import type * as THREE from "three";
+import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
+import * as THREE from "three";
 import { useHumanAssets } from "@/scene/humanoid/HumanAssetsContext";
 import {
   getHumanVisualConfig,
@@ -10,9 +10,11 @@ import {
 } from "@/scene/humanoid/humanoidConfigs";
 
 export interface HumanRigHandles {
+  readonly root: THREE.Group | null;
   readonly hip: THREE.Group | null;
   readonly torso: THREE.Group | null;
   readonly head: THREE.Group | null;
+  readonly headDetail: THREE.Group | null;
   readonly leftEyelid: THREE.Mesh | null;
   readonly rightEyelid: THREE.Mesh | null;
   readonly leftShoulder: THREE.Group | null;
@@ -41,6 +43,45 @@ function isShortPants(cfg: HumanVisualConfig): boolean {
 export interface HumanAnimState {
   walkCycle: number;
   walkBlend: number;
+}
+
+export interface HumanLodState {
+  detailVisible: boolean;
+  shadowsEnabled: boolean;
+}
+
+const SHADOW_ELIGIBLE_KEY = "humanShadowEligible";
+
+/**
+ * Updates distant human LOD (fine facial/accessory visibility & shadow casting)
+ * only when state transitions, avoiding per-frame scene-graph traversal.
+ */
+export function applyHumanDistanceLod(
+  rig: HumanRigHandles,
+  lodState: HumanLodState,
+  distanceMeters: number,
+  detailMaxDistance = 28,
+  shadowMaxDistance = 42,
+): void {
+  const wantDetail = distanceMeters <= detailMaxDistance;
+  if (lodState.detailVisible !== wantDetail) {
+    lodState.detailVisible = wantDetail;
+    if (rig.headDetail) {
+      rig.headDetail.visible = wantDetail;
+    }
+  }
+
+  const wantShadows = distanceMeters <= shadowMaxDistance;
+  if (lodState.shadowsEnabled !== wantShadows) {
+    lodState.shadowsEnabled = wantShadows;
+    if (rig.root) {
+      rig.root.traverse((obj) => {
+        if (obj instanceof THREE.Mesh && obj.userData[SHADOW_ELIGIBLE_KEY] === true) {
+          obj.castShadow = wantShadows;
+        }
+      });
+    }
+  }
 }
 
 /**
@@ -88,12 +129,14 @@ export function updateHumanRigAnimation(
     rig.head.rotation.x = Math.sin(elapsedSec * 1.2 + seed) * 0.03;
   }
 
-  const blinkPeriod = 4.2 + (seed % 1.6);
-  const blinkPos = (elapsedSec + seed * 0.7) % blinkPeriod;
-  const eyelidScaleY = blinkPos < 0.13 ? 1.0 : 0.05;
-  if (rig.leftEyelid && rig.rightEyelid) {
-    rig.leftEyelid.scale.y = eyelidScaleY;
-    rig.rightEyelid.scale.y = eyelidScaleY;
+  if (rig.headDetail === null || rig.headDetail.visible) {
+    const blinkPeriod = 4.2 + (seed % 1.6);
+    const blinkPos = (elapsedSec + seed * 0.7) % blinkPeriod;
+    const eyelidScaleY = blinkPos < 0.13 ? 1.0 : 0.05;
+    if (rig.leftEyelid && rig.rightEyelid) {
+      rig.leftEyelid.scale.y = eyelidScaleY;
+      rig.rightEyelid.scale.y = eyelidScaleY;
+    }
   }
 
   // Legs: +X rotation swings leg forward (-Z), knee bends backward (-X)
@@ -138,14 +181,18 @@ interface StylizedHumanProps {
   readonly carryShoulderPole?: boolean;
 }
 
+const SHADOW_USER_DATA = { [SHADOW_ELIGIBLE_KEY]: true } as const;
+
 export const StylizedHuman = forwardRef<HumanRigHandles, StylizedHumanProps>(
   function StylizedHuman({ visualId, carryShoulderPole = false }, ref) {
-    const { geometries, textures } = useHumanAssets();
+    const { geometries, extraGeometries, textures, materials } = useHumanAssets();
     const cfg = getHumanVisualConfig(visualId);
 
+    const rootRef = useRef<THREE.Group | null>(null);
     const hipRef = useRef<THREE.Group | null>(null);
     const torsoRef = useRef<THREE.Group | null>(null);
     const headRef = useRef<THREE.Group | null>(null);
+    const headDetailRef = useRef<THREE.Group | null>(null);
     const leftEyelidRef = useRef<THREE.Mesh | null>(null);
     const rightEyelidRef = useRef<THREE.Mesh | null>(null);
     const leftShoulderRef = useRef<THREE.Group | null>(null);
@@ -160,6 +207,9 @@ export const StylizedHuman = forwardRef<HumanRigHandles, StylizedHumanProps>(
     useImperativeHandle(
       ref,
       () => ({
+        get root() {
+          return rootRef.current;
+        },
         get hip() {
           return hipRef.current;
         },
@@ -168,6 +218,9 @@ export const StylizedHuman = forwardRef<HumanRigHandles, StylizedHumanProps>(
         },
         get head() {
           return headRef.current;
+        },
+        get headDetail() {
+          return headDetailRef.current;
         },
         get leftEyelid() {
           return leftEyelidRef.current;
@@ -209,242 +262,312 @@ export const StylizedHuman = forwardRef<HumanRigHandles, StylizedHumanProps>(
     const calfColor = shortPants ? cfg.skinColor : cfg.pantsColor;
     const handColor = cfg.id === "driver" ? "#2E2826" : cfg.skinColor;
 
+    const matSet = useMemo(
+      () => ({
+        pants: materials.getStandard({ color: cfg.pantsColor, roughness: 0.82 }),
+        calf: materials.getStandard({ color: calfColor, roughness: 0.84 }),
+        shirtTex: materials.getStandard({ map: textures.shirtById[visualId], roughness: 0.82 }),
+        shirtSolid: materials.getStandard({ color: cfg.shirtColor, roughness: 0.82 }),
+        collar: materials.getStandard({ color: cfg.shirtColor, roughness: 0.8 }),
+        forearm: materials.getStandard({ color: forearmColor, roughness: 0.78 }),
+        hand: materials.getStandard({ color: handColor, roughness: 0.75 }),
+        skin: materials.getStandard({ color: cfg.skinColor, roughness: 0.75 }),
+        skinShadow: materials.getStandard({ color: cfg.skinShadow, roughness: 0.75 }),
+        face: materials.getStandard({ map: textures.faceById[visualId], roughness: 0.72 }),
+        hair: materials.getStandard({ color: cfg.hairColor, roughness: 0.85 }),
+        shoe: materials.getStandard({
+          color: cfg.shoeStyle === "sneakers" ? cfg.shoeColor : cfg.skinColor,
+          roughness: 0.75,
+        }),
+        sandalStrap: materials.getStandard({ color: cfg.shoeColor, roughness: 0.7 }),
+        apronBody: materials.getStandard({ color: "#27201E", roughness: 0.88 }),
+        apronPocket: materials.getStandard({ color: "#3A302C", roughness: 0.85 }),
+        backpackBody: materials.getStandard({ color: "#2A3E63", roughness: 0.8 }),
+        backpackStraps: materials.getStandard({ color: "#253659", roughness: 0.82 }),
+        lanyardRibbon: materials.getStandard({ color: "#2E4361", roughness: 0.82 }),
+        lanyardBadge: materials.getStandard({ color: "#FFF6E5", roughness: 0.7 }),
+        scarfCollar: materials.getStandard({ color: "#D8BC95", roughness: 0.9 }),
+        scarfTail: materials.getStandard({ color: "#2E2019", roughness: 0.9 }),
+        glasses: materials.getStandard({ color: "#1A1512", roughness: 0.45 }),
+        nonLa: materials.getStandard({ color: "#E7C88B", roughness: 0.76 }),
+        nonLaStrap: materials.getStandard({ color: "#9E4770", roughness: 0.8 }),
+        helmet: materials.getStandard({ color: "#2B8C4E", roughness: 0.35, metalness: 0.1 }),
+        fan: materials.getStandard({ color: "#E7C88B", roughness: 0.75 }),
+        tray: materials.getStandard({ color: "#2E2019", roughness: 0.45 }),
+        coffee: materials.getStandard({ color: "#8B5A2B", roughness: 0.25 }),
+        pole: materials.getStandard({ color: "#8B5A2B", roughness: 0.85 }),
+        basket: materials.getStandard({ color: "#D99B52", roughness: 0.9 }),
+      }),
+      [materials, textures, visualId, cfg, calfColor, forearmColor, handColor],
+    );
+
+    const accGeom = useMemo(
+      () => ({
+        apronBody: extraGeometries.box(0.29, 0.5, 0.03),
+        apronPocket: extraGeometries.box(0.17, 0.12, 0.015),
+        backpackBody: extraGeometries.box(0.26, 0.34, 0.12),
+        lanyardBadge: extraGeometries.box(0.068, 0.09, 0.012),
+        scarfTorus: extraGeometries.getOrCreate(
+          "human:scarfTorus",
+          () => new THREE.TorusGeometry(0.105, 0.03, 8, 16),
+        ),
+        scarfTail: extraGeometries.box(0.085, 0.36, 0.022),
+        beard: extraGeometries.cone(0.044, 0.12, 8),
+        tray: extraGeometries.cylinder(0.16, 0.14, 0.022, 14),
+        coffeeCup: extraGeometries.cylinder(0.04, 0.032, 0.13, 8),
+        poleBeam: extraGeometries.box(0.055, 0.045, 1.75),
+        poleBasket: extraGeometries.cylinder(0.26, 0.18, 0.28, 10),
+      }),
+      [extraGeometries],
+    );
+
     return (
-      <group scale={[cfg.heightScale, cfg.heightScale, cfg.heightScale]}>
+      <group ref={rootRef} scale={[cfg.heightScale, cfg.heightScale, cfg.heightScale]}>
         <group ref={hipRef} position={[0, 0.78, 0]}>
           {/* Pelvis / Shorts */}
-          <mesh geometry={geometries.pelvis} castShadow>
-            <meshStandardMaterial color={cfg.pantsColor} roughness={0.82} />
-          </mesh>
+          <mesh
+            geometry={geometries.pelvis}
+            material={matSet.pants}
+            castShadow
+            userData={SHADOW_USER_DATA}
+          />
 
           {/* Upper Body / Torso */}
           <group ref={torsoRef} position={[0, 0.04, 0]}>
-            <mesh geometry={geometries.torso} position={[0, 0.24, 0]} castShadow>
-              <meshStandardMaterial map={textures.shirtById[visualId]} roughness={0.82} />
-            </mesh>
+            <mesh
+              geometry={geometries.torso}
+              material={matSet.shirtTex}
+              position={[0, 0.24, 0]}
+              castShadow
+              userData={SHADOW_USER_DATA}
+            />
 
             {/* Shirt Collar */}
-            <mesh geometry={geometries.collar} position={[0, 0.5, 0]} castShadow>
-              <meshStandardMaterial color={cfg.shirtColor} roughness={0.8} />
-            </mesh>
+            <mesh
+              geometry={geometries.collar}
+              material={matSet.collar}
+              position={[0, 0.5, 0]}
+            />
 
             {/* Owner Kitchen Apron */}
             {cfg.hasApron ? (
               <group position={[0, 0.16, -0.145]}>
-                <mesh castShadow>
-                  <boxGeometry args={[0.29, 0.5, 0.03]} />
-                  <meshStandardMaterial color="#27201E" roughness={0.88} />
-                </mesh>
-                <mesh position={[0, -0.05, -0.018]}>
-                  <boxGeometry args={[0.17, 0.12, 0.015]} />
-                  <meshStandardMaterial color="#3A302C" roughness={0.85} />
-                </mesh>
+                <mesh
+                  geometry={accGeom.apronBody}
+                  material={matSet.apronBody}
+                  castShadow
+                  userData={SHADOW_USER_DATA}
+                />
+                <mesh
+                  geometry={accGeom.apronPocket}
+                  material={matSet.apronPocket}
+                  position={[0, -0.05, -0.018]}
+                />
               </group>
             ) : null}
 
             {/* Student Backpack */}
             {cfg.hasBackpack ? (
               <group>
-                <mesh position={[0, 0.26, 0.165]} castShadow>
-                  <boxGeometry args={[0.26, 0.34, 0.12]} />
-                  <meshStandardMaterial color="#2A3E63" roughness={0.8} />
-                </mesh>
-                <mesh position={[-0.095, 0.28, -0.115]} castShadow>
-                  <boxGeometry args={[0.042, 0.34, 0.045]} />
-                  <meshStandardMaterial color="#253659" />
-                </mesh>
-                <mesh position={[0.095, 0.28, -0.115]} castShadow>
-                  <boxGeometry args={[0.042, 0.34, 0.045]} />
-                  <meshStandardMaterial color="#253659" />
-                </mesh>
+                <mesh
+                  geometry={accGeom.backpackBody}
+                  material={matSet.backpackBody}
+                  position={[0, 0.26, 0.165]}
+                  castShadow
+                  userData={SHADOW_USER_DATA}
+                />
+                <mesh
+                  geometry={geometries.backpackStraps}
+                  material={matSet.backpackStraps}
+                />
               </group>
             ) : null}
 
             {/* Office ID Lanyard */}
             {cfg.hasLanyard ? (
               <group position={[0, 0.28, -0.145]}>
-                <mesh position={[-0.038, 0.1, 0]} rotation={[0, 0, -0.3]}>
-                  <boxGeometry args={[0.02, 0.22, 0.012]} />
-                  <meshStandardMaterial color="#2E4361" />
-                </mesh>
-                <mesh position={[0.038, 0.1, 0]} rotation={[0, 0, 0.3]}>
-                  <boxGeometry args={[0.02, 0.22, 0.012]} />
-                  <meshStandardMaterial color="#2E4361" />
-                </mesh>
-                <mesh position={[0, -0.02, -0.008]} castShadow>
-                  <boxGeometry args={[0.068, 0.09, 0.012]} />
-                  <meshStandardMaterial color="#FFF6E5" />
-                </mesh>
+                <mesh
+                  geometry={geometries.lanyardStraps}
+                  material={matSet.lanyardRibbon}
+                />
+                <mesh
+                  geometry={accGeom.lanyardBadge}
+                  material={matSet.lanyardBadge}
+                  position={[0, -0.02, -0.008]}
+                />
               </group>
             ) : null}
 
             {/* Grandma Checkered Scarf (Khăn rằn) */}
             {cfg.hasScarf ? (
               <group>
-                <mesh position={[0, 0.47, 0]} rotation={[Math.PI / 2, 0, 0]}>
-                  <torusGeometry args={[0.105, 0.03, 8, 16]} />
-                  <meshStandardMaterial color="#D8BC95" roughness={0.9} />
-                </mesh>
-                <mesh position={[0.04, 0.26, -0.15]} rotation={[0, 0, -0.08]}>
-                  <boxGeometry args={[0.085, 0.36, 0.022]} />
-                  <meshStandardMaterial color="#2E2019" roughness={0.9} />
-                </mesh>
+                <mesh
+                  geometry={accGeom.scarfTorus}
+                  material={matSet.scarfCollar}
+                  position={[0, 0.47, 0]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                />
+                <mesh
+                  geometry={accGeom.scarfTail}
+                  material={matSet.scarfTail}
+                  position={[0.04, 0.26, -0.15]}
+                  rotation={[0, 0, -0.08]}
+                />
               </group>
             ) : null}
 
             {/* Neck & Sculpted Facial Head */}
-            <mesh geometry={geometries.neck} position={[0, 0.54, 0]} castShadow>
-              <meshStandardMaterial color={cfg.skinColor} roughness={0.75} />
-            </mesh>
+            <mesh geometry={geometries.neck} material={matSet.skin} position={[0, 0.54, 0]} />
 
             <group ref={headRef} position={[0, 0.66, 0]}>
-              <mesh geometry={geometries.head} castShadow>
-                <meshStandardMaterial map={textures.faceById[visualId]} roughness={0.72} />
-              </mesh>
               <mesh
-                geometry={geometries.nose}
-                position={[0, -0.012, -0.154]}
+                geometry={geometries.head}
+                material={matSet.face}
                 castShadow
-              >
-                <meshStandardMaterial color={cfg.skinShadow} roughness={0.75} />
-              </mesh>
-              <mesh geometry={geometries.ear} position={[-0.142, -0.004, 0.01]}>
-                <meshStandardMaterial color={cfg.skinColor} roughness={0.75} />
-              </mesh>
-              <mesh geometry={geometries.ear} position={[0.142, -0.004, 0.01]}>
-                <meshStandardMaterial color={cfg.skinColor} roughness={0.75} />
-              </mesh>
+                userData={SHADOW_USER_DATA}
+              />
 
-              {/* Blinking Eyelids */}
-              <mesh
-                ref={leftEyelidRef}
-                geometry={geometries.eyelid}
-                position={[-0.052, 0.025, -0.145]}
-                scale={[1, 0.05, 1]}
-              >
-                <meshStandardMaterial color={cfg.skinShadow} roughness={0.75} />
-              </mesh>
-              <mesh
-                ref={rightEyelidRef}
-                geometry={geometries.eyelid}
-                position={[0.052, 0.025, -0.145]}
-                scale={[1, 0.05, 1]}
-              >
-                <meshStandardMaterial color={cfg.skinShadow} roughness={0.75} />
-              </mesh>
+              {/* Fine facial details hidden automatically when far away */}
+              <group ref={headDetailRef}>
+                <mesh
+                  geometry={geometries.nose}
+                  material={matSet.skinShadow}
+                  position={[0, -0.012, -0.154]}
+                />
+                <mesh geometry={geometries.ears} material={matSet.skin} />
+
+                {/* Blinking Eyelids */}
+                <mesh
+                  ref={leftEyelidRef}
+                  geometry={geometries.eyelid}
+                  material={matSet.skinShadow}
+                  position={[-0.052, 0.025, -0.145]}
+                  scale={[1, 0.05, 1]}
+                />
+                <mesh
+                  ref={rightEyelidRef}
+                  geometry={geometries.eyelid}
+                  material={matSet.skinShadow}
+                  position={[0.052, 0.025, -0.145]}
+                  scale={[1, 0.05, 1]}
+                />
+
+                {/* Elder 3D Chin Beard */}
+                {cfg.beard3D ? (
+                  <mesh
+                    geometry={accGeom.beard}
+                    material={matSet.hair}
+                    position={[0, -0.145, -0.105]}
+                  />
+                ) : null}
+
+                {/* Black Spectacles (Office persona) */}
+                {cfg.hasGlasses ? (
+                  <mesh
+                    geometry={geometries.glassesFrame}
+                    material={matSet.glasses}
+                    position={[0, 0.024, -0.156]}
+                  />
+                ) : null}
+              </group>
 
               {/* Sculpted Hair Volume */}
-              <mesh geometry={geometries.hairByStyle[cfg.hairStyle]} castShadow>
-                <meshStandardMaterial color={cfg.hairColor} roughness={0.85} />
-              </mesh>
-
-              {/* Elder 3D Chin Beard */}
-              {cfg.beard3D ? (
-                <mesh position={[0, -0.145, -0.105]} castShadow>
-                  <coneGeometry args={[0.044, 0.12, 8]} />
-                  <meshStandardMaterial color={cfg.hairColor} roughness={0.85} />
-                </mesh>
-              ) : null}
-
-              {/* Black Spectacles (Office persona) */}
-              {cfg.hasGlasses ? (
-                <group position={[0, 0.024, -0.156]}>
-                  {[-0.048, 0.048].map((lx) => (
-                    <group key={`lens-${lx}`} position={[lx, 0, 0]}>
-                      <mesh position={[0, 0.017, 0]}>
-                        <boxGeometry args={[0.056, 0.007, 0.012]} />
-                        <meshStandardMaterial color="#1A1512" />
-                      </mesh>
-                      <mesh position={[0, -0.017, 0]}>
-                        <boxGeometry args={[0.056, 0.007, 0.012]} />
-                        <meshStandardMaterial color="#1A1512" />
-                      </mesh>
-                      <mesh position={[-0.025, 0, 0]}>
-                        <boxGeometry args={[0.007, 0.036, 0.012]} />
-                        <meshStandardMaterial color="#1A1512" />
-                      </mesh>
-                      <mesh position={[0.025, 0, 0]}>
-                        <boxGeometry args={[0.007, 0.036, 0.012]} />
-                        <meshStandardMaterial color="#1A1512" />
-                      </mesh>
-                    </group>
-                  ))}
-                  <mesh>
-                    <boxGeometry args={[0.034, 0.008, 0.01]} />
-                    <meshStandardMaterial color="#1A1512" />
-                  </mesh>
-                </group>
-              ) : null}
+              <mesh
+                geometry={geometries.hairByStyle[cfg.hairStyle]}
+                material={matSet.hair}
+                castShadow
+                userData={SHADOW_USER_DATA}
+              />
 
               {/* Nón Lá + Plum Chin Strap */}
               {cfg.hatStyle === "non_la" ? (
                 <group position={[0, 0.125, 0.015]}>
-                  <mesh geometry={geometries.nonLa} castShadow>
-                    <meshStandardMaterial color="#E7C88B" roughness={0.76} />
-                  </mesh>
-                  <mesh geometry={geometries.nonLaChinStrap} position={[0, -0.09, 0]}>
-                    <meshStandardMaterial color="#9E4770" roughness={0.8} />
-                  </mesh>
+                  <mesh
+                    geometry={geometries.nonLa}
+                    material={matSet.nonLa}
+                    castShadow
+                    userData={SHADOW_USER_DATA}
+                  />
+                  <mesh
+                    geometry={geometries.nonLaChinStrap}
+                    material={matSet.nonLaStrap}
+                    position={[0, -0.09, 0]}
+                  />
                 </group>
               ) : null}
 
               {/* Commuter Helmet (Driver) */}
               {cfg.hatStyle === "driver_helmet" ? (
-                <mesh geometry={geometries.helmet} castShadow>
-                  <meshStandardMaterial color="#2B8C4E" roughness={0.35} metalness={0.1} />
-                </mesh>
+                <mesh
+                  geometry={geometries.helmet}
+                  material={matSet.helmet}
+                  castShadow
+                  userData={SHADOW_USER_DATA}
+                />
               ) : null}
             </group>
 
             {/* Left Arm */}
             <group ref={leftShoulderRef} position={[-0.215, 0.44, 0]}>
-              <mesh geometry={geometries.upperArm} castShadow>
-                <meshStandardMaterial color={cfg.shirtColor} roughness={0.82} />
-              </mesh>
+              <mesh
+                geometry={geometries.upperArm}
+                material={matSet.shirtSolid}
+                castShadow
+                userData={SHADOW_USER_DATA}
+              />
               <group ref={leftElbowRef} position={[0, -0.26, 0]}>
-                <mesh geometry={geometries.forearm} castShadow>
-                  <meshStandardMaterial color={forearmColor} roughness={0.78} />
-                </mesh>
-                <mesh geometry={geometries.hand} position={[0, -0.23, 0]} castShadow>
-                  <meshStandardMaterial color={handColor} roughness={0.75} />
-                </mesh>
+                <mesh
+                  geometry={geometries.forearm}
+                  material={matSet.forearm}
+                  castShadow
+                  userData={SHADOW_USER_DATA}
+                />
+                <mesh
+                  geometry={geometries.hand}
+                  material={matSet.hand}
+                  position={[0, -0.23, 0]}
+                />
               </group>
             </group>
 
             {/* Right Arm + Hand Props */}
             <group ref={rightShoulderRef} position={[0.215, 0.44, 0]}>
-              <mesh geometry={geometries.upperArm} castShadow>
-                <meshStandardMaterial color={cfg.shirtColor} roughness={0.82} />
-              </mesh>
+              <mesh
+                geometry={geometries.upperArm}
+                material={matSet.shirtSolid}
+                castShadow
+                userData={SHADOW_USER_DATA}
+              />
               <group ref={rightElbowRef} position={[0, -0.26, 0]}>
-                <mesh geometry={geometries.forearm} castShadow>
-                  <meshStandardMaterial color={forearmColor} roughness={0.78} />
-                </mesh>
-                <mesh geometry={geometries.hand} position={[0, -0.23, 0]} castShadow>
-                  <meshStandardMaterial color={handColor} roughness={0.75} />
-                </mesh>
+                <mesh
+                  geometry={geometries.forearm}
+                  material={matSet.forearm}
+                  castShadow
+                  userData={SHADOW_USER_DATA}
+                />
+                <mesh
+                  geometry={geometries.hand}
+                  material={matSet.hand}
+                  position={[0, -0.23, 0]}
+                />
 
                 {cfg.handProp === "fan" ? (
                   <mesh
                     geometry={geometries.paperFan}
+                    material={matSet.fan}
                     position={[0.02, -0.28, -0.09]}
                     rotation={[0.4, 0.25, -0.3]}
-                    castShadow
-                  >
-                    <meshStandardMaterial color="#E7C88B" roughness={0.75} />
-                  </mesh>
+                  />
                 ) : null}
 
                 {cfg.handProp === "coffee_tray" ? (
                   <group position={[-0.04, -0.26, -0.18]}>
-                    <mesh castShadow>
-                      <cylinderGeometry args={[0.16, 0.14, 0.022, 14]} />
-                      <meshStandardMaterial color="#2E2019" roughness={0.45} />
-                    </mesh>
-                    <mesh position={[0, 0.08, 0]} castShadow>
-                      <cylinderGeometry args={[0.04, 0.032, 0.13, 8]} />
-                      <meshStandardMaterial color="#8B5A2B" roughness={0.25} />
-                    </mesh>
+                    <mesh geometry={accGeom.tray} material={matSet.tray} />
+                    <mesh
+                      geometry={accGeom.coffeeCup}
+                      material={matSet.coffee}
+                      position={[0, 0.08, 0]}
+                    />
                   </group>
                 ) : null}
               </group>
@@ -453,42 +576,54 @@ export const StylizedHuman = forwardRef<HumanRigHandles, StylizedHumanProps>(
             {/* Optional Street Vendor Shoulder Pole (Quang gánh) */}
             {carryShoulderPole ? (
               <group position={[0.23, 0.49, 0]}>
-                <mesh castShadow>
-                  <boxGeometry args={[0.055, 0.045, 1.75]} />
-                  <meshStandardMaterial color="#8B5A2B" roughness={0.85} />
-                </mesh>
-                <mesh position={[0, -0.45, -0.78]} castShadow>
-                  <cylinderGeometry args={[0.26, 0.18, 0.28, 10]} />
-                  <meshStandardMaterial color="#D99B52" roughness={0.9} />
-                </mesh>
-                <mesh position={[0, -0.45, 0.78]} castShadow>
-                  <cylinderGeometry args={[0.26, 0.18, 0.28, 10]} />
-                  <meshStandardMaterial color="#D99B52" roughness={0.9} />
-                </mesh>
+                <mesh
+                  geometry={accGeom.poleBeam}
+                  material={matSet.pole}
+                  castShadow
+                  userData={SHADOW_USER_DATA}
+                />
+                <mesh
+                  geometry={accGeom.poleBasket}
+                  material={matSet.basket}
+                  position={[0, -0.45, -0.78]}
+                  castShadow
+                  userData={SHADOW_USER_DATA}
+                />
+                <mesh
+                  geometry={accGeom.poleBasket}
+                  material={matSet.basket}
+                  position={[0, -0.45, 0.78]}
+                  castShadow
+                  userData={SHADOW_USER_DATA}
+                />
               </group>
             ) : null}
           </group>
 
           {/* Left Leg */}
           <group ref={leftHipRef} position={[-0.088, -0.02, 0]}>
-            <mesh geometry={geometries.thigh} castShadow>
-              <meshStandardMaterial color={cfg.pantsColor} roughness={0.85} />
-            </mesh>
+            <mesh
+              geometry={geometries.thigh}
+              material={matSet.pants}
+              castShadow
+              userData={SHADOW_USER_DATA}
+            />
             <group ref={leftKneeRef} position={[0, -0.35, 0]}>
-              <mesh geometry={geometries.calf} castShadow>
-                <meshStandardMaterial color={calfColor} roughness={0.84} />
-              </mesh>
+              <mesh
+                geometry={geometries.calf}
+                material={matSet.calf}
+                castShadow
+                userData={SHADOW_USER_DATA}
+              />
               <group position={[0, -0.41, 0]}>
-                <mesh geometry={geometries.shoe} castShadow>
-                  <meshStandardMaterial
-                    color={cfg.shoeStyle === "sneakers" ? cfg.shoeColor : cfg.skinColor}
-                    roughness={0.75}
-                  />
-                </mesh>
+                <mesh
+                  geometry={geometries.shoe}
+                  material={matSet.shoe}
+                  castShadow
+                  userData={SHADOW_USER_DATA}
+                />
                 {cfg.shoeStyle !== "sneakers" ? (
-                  <mesh geometry={geometries.sandalStrap} castShadow>
-                    <meshStandardMaterial color={cfg.shoeColor} roughness={0.7} />
-                  </mesh>
+                  <mesh geometry={geometries.sandalStrap} material={matSet.sandalStrap} />
                 ) : null}
               </group>
             </group>
@@ -496,24 +631,28 @@ export const StylizedHuman = forwardRef<HumanRigHandles, StylizedHumanProps>(
 
           {/* Right Leg */}
           <group ref={rightHipRef} position={[0.088, -0.02, 0]}>
-            <mesh geometry={geometries.thigh} castShadow>
-              <meshStandardMaterial color={cfg.pantsColor} roughness={0.85} />
-            </mesh>
+            <mesh
+              geometry={geometries.thigh}
+              material={matSet.pants}
+              castShadow
+              userData={SHADOW_USER_DATA}
+            />
             <group ref={rightKneeRef} position={[0, -0.35, 0]}>
-              <mesh geometry={geometries.calf} castShadow>
-                <meshStandardMaterial color={calfColor} roughness={0.84} />
-              </mesh>
+              <mesh
+                geometry={geometries.calf}
+                material={matSet.calf}
+                castShadow
+                userData={SHADOW_USER_DATA}
+              />
               <group position={[0, -0.41, 0]}>
-                <mesh geometry={geometries.shoe} castShadow>
-                  <meshStandardMaterial
-                    color={cfg.shoeStyle === "sneakers" ? cfg.shoeColor : cfg.skinColor}
-                    roughness={0.75}
-                  />
-                </mesh>
+                <mesh
+                  geometry={geometries.shoe}
+                  material={matSet.shoe}
+                  castShadow
+                  userData={SHADOW_USER_DATA}
+                />
                 {cfg.shoeStyle !== "sneakers" ? (
-                  <mesh geometry={geometries.sandalStrap} castShadow>
-                    <meshStandardMaterial color={cfg.shoeColor} roughness={0.7} />
-                  </mesh>
+                  <mesh geometry={geometries.sandalStrap} material={matSet.sandalStrap} />
                 ) : null}
               </group>
             </group>
